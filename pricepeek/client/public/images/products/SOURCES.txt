@@ -1,0 +1,16 @@
+nike-revolution:  | https://static.nike.com/a/images/t_PDP_1280_v1/3fdad309-6a46-4a45-b436-c8f0f71a7e01/W+AIR+ZOOM+PEGASUS+41.png
+adidas-ultraboost: https://www.rackroomshoes.com/adidas | https://assets.rackroomshoes.com/image/upload/q_auto,f_auto/ecomm/events/2025/holiday/blp/20251024-adidas-cb--mens.jpg
+puma-rsx: https://put-it-on.com/shop | https://public.readdy.ai/ai/img_res/c00f68a4f63ce9615a59c57a927d37c7.webp
+samsung-s24: https://nstore.com.uy/catalogo/samsung-galaxy-s26-5g-256-gb-galactic-blue_M1256GB_8806097896234 | https://f.fcdn.app/imgs/3dcf2c/nstore.com.uy/haviuy/f2af/original/catalogo/M1256GB88060978962341/1920-1200/samsung-galaxy-s26-5g-256-gb-galactic-blue.jpg
+iphone-15: https://smartspot.co/product/iphone-15-physical-sim/ | https://smartspot.co/wp-content/uploads/2025/08/iphone-15-blue.png
+oneplus-12r: https://dnzp.com/jy/202311/234441.html | https://www.dnzp.com/uploads/allimg/231103/h3lpbsfv2eh.jpg
+sony-xm5:  | https://cdn.prod.website-files.com/631cbd2b92adedd53a2a41ba/65701b1a0e4b7c77e073d3d2_642e646140f4d85d34d97a12_6404cf38f813ce3e08fba7f1_10.jpg.webp
+boat-airdopes: https://shoptheworld.in/wireless-earbud-bluetooth-53-headphone-hifi-stereo-w-microph/p/0647982175 | https://i.ebayimg.com/images/g/BDkAAOSw1Tdk4APG/s-l1600.jpg
+jbl-flip: https://www.notebookcheck.nl/JBL-BandBox-Solo-en-Trio-combineren-versterker-met-Bluetooth-luidspreker-en-AI.1211278.0.html | https://www.notebookcheck.nl/fileadmin/_processed_/webp/Notebooks/News/_nc5/638562-LS_JBL_BANDBOX_TRIO_HERO_0031_x2-e88204-original-1767976744-png-q82-w-h1600.webp
+atomic-habits: https://anisesmith.com/self-care-products/ | https://anisesmith.com/wp-content/uploads/2025/01/Atomic-Habits-1024x1024.png
+psychology-money: https://medium.com/@Gobika_Writes/why-you-should-read-the-psychology-of-money-and-what-youll-gain-from-it-f63857306731 | https://miro.medium.com/v2/resize:fit:500/1*Hxtshc8DPMYklDOwRj5S7w.jpeg
+levis-jeans: https://www.modz.ro/haine-barbat/blugi/blugi-croiala-dreapta/levis-blugi-croiala-dreapta-barbat-culoare-albastru-2732060-bleu00.html | https://media.modz.ro/pictures/2026/6907/zoom2/6907822_1.jpg
+fastrack-watch: https://wzc.vdwqzgi9.cloudns.be/png/47833717-watch-isolated-on-transparent-background | https://static.vecteezy.com/system/resources/previews/047/833/717/non_2x/watch-isolated-on-transparent-background-free-png.png
+hp-pavilion: https://jp.ext.hp.com/notebooks/business/hp_200_g2a_16/ | https://jp.ext.hp.com/content/dam/jp-ext-hp-com/jp/ja/ec/notebooks/business/hp_200_g2a_16/images/move2_full.jpg
+mi-tv: https://www.vecteezy.com/free-photos/tv-wall-shelf | https://static.vecteezy.com/system/resources/thumbnails/066/481/578/small/living-tv-monitor-on-wall-photo.jpg
+prestige-airfryer: https://www.dentalma.nl/B-Digital-Air-Fryer-Classic-Black-Shop-355-52305.html | https://i.ebayimg.com/images/g/M34AAOSwNipkiTBa/s-l1200.jpg

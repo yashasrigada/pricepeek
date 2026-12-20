@@ -1,0 +1,176 @@
+import { useEffect, useMemo, useState } from 'react';
+
+const categories = ['All', 'Shoes', 'Phones', 'Headphones', 'Books', 'Fashion', 'Electronics'];
+const inr = (n) => '₹' + n.toLocaleString('en-IN');
+
+function PriceChart({ history }) {
+  const prices = history.map(h => h.price);
+  const min = Math.min(...prices), max = Math.max(...prices);
+  const points = history.map((h, i) => `${(i / (history.length - 1)) * 100},${90 - ((h.price - min) / Math.max(1, max - min)) * 70}`).join(' ');
+  return (
+    <div>
+      <svg viewBox="0 0 100 100" className="chart" preserveAspectRatio="none" aria-label="Price history chart">
+        <polyline points={points} fill="none" stroke="#ea580c" strokeWidth="2.5" />
+      </svg>
+      <div className="chart-labels"><span>{history[0].date}</span><span>Low {inr(min)}</span><span>{history[history.length - 1].date}</span></div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('All');
+  const [sort, setSort] = useState('deal');
+  const [products, setProducts] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [wishlist, setWishlist] = useState(() => JSON.parse(localStorage.getItem('pricepeek-wishlist') || '[]'));
+  const [alerts, setAlerts] = useState(() => JSON.parse(localStorage.getItem('pricepeek-alerts') || '{}'));
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [page, setPage] = useState('home');
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState('login');
+  const [authForm, setAuthForm] = useState({ name: '', email: '', password: '' });
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('pricepeek-user') || 'null'));
+  const [token, setToken] = useState(() => localStorage.getItem('pricepeek-token') || '');
+
+  useEffect(() => { localStorage.setItem('pricepeek-wishlist', JSON.stringify(wishlist)); }, [wishlist]);
+  useEffect(() => { localStorage.setItem('pricepeek-alerts', JSON.stringify(alerts)); }, [alerts]);
+
+  useEffect(() => {
+    setLoading(true);
+    const params = new URLSearchParams({ q: query, category, sort });
+    fetch(`/api/products?${params}`)
+      .then(r => { if (!r.ok) throw new Error('API error'); return r.json(); })
+      .then(data => { setProducts(data.products); setError(''); })
+      .catch(() => setError('Could not load products. Is the PricePeek server running on port 5000?'))
+      .finally(() => setLoading(false));
+  }, [query, category, sort]);
+
+  useEffect(() => {
+    if (!token) return;
+    fetch('/api/auth/me/wishlist', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wishlist, alerts }) }).catch(() => {});
+  }, [wishlist, alerts, token]);
+
+  async function handleAuth(event) {
+    event.preventDefault();
+    const res = await fetch(`/api/auth/${authMode === 'login' ? 'login' : 'register'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(authForm) });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'Something went wrong'); return; }
+    setUser(data.user); setToken(data.token); setWishlist(data.wishlist || []); setAlerts(data.alerts || {});
+    localStorage.setItem('pricepeek-user', JSON.stringify(data.user));
+    localStorage.setItem('pricepeek-token', data.token);
+    setAuthOpen(false);
+    alert(`Welcome${authMode === 'login' ? ' back' : ''}, ${data.user.name}!`);
+  }
+  function logout() { setUser(null); setToken(''); localStorage.removeItem('pricepeek-user'); localStorage.removeItem('pricepeek-token'); }
+
+  const wishlistProducts = useMemo(() => products.filter(p => wishlist.includes(p.id)), [products, wishlist]);
+  const toggleWish = (id) => setWishlist(w => w.includes(id) ? w.filter(x => x !== id) : [...w, id]);
+
+  return (
+    <main className="page">
+      <nav className="nav">
+        <button className="logo-btn" onClick={() => setPage('home')}>👀 PricePeek</button>
+        <div className="nav-actions">
+          <button className="nav-btn" onClick={() => { setPage('wishlist'); window.scrollTo({ top: 0 }); }}>❤️ Wishlist ({wishlist.length})</button>
+          {user ? <><span>Hi, {user.name}</span><button className="nav-btn" onClick={logout}>Logout</button></> : <button className="nav-btn primary-nav" onClick={() => setAuthOpen(true)}>Login / Sign up</button>}
+        </div>
+      </nav>
+
+      {page === 'home' && (<section className="hero">
+        <p className="eyebrow">India’s price comparison helper</p>
+        <h1>Find the lowest price, without opening 10 apps.</h1>
+        <p className="subtitle">Search any product and compare availability and total price, including delivery, across online shopping platforms.</p>
+        <div className="search">
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search shoes, phones, headphones…" aria-label="Search products" />
+          <select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort products">
+            <option value="deal">Best deal</option>
+            <option value="lowest">Lowest price</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </div>
+        <div className="categories">
+          {categories.map(c => <button key={c} className={category === c ? 'active' : ''} onClick={() => setCategory(c)}>{c}</button>)}
+        </div>
+        <p className="note">Demo prices while building. Live platform APIs will replace this data before launch.</p>
+
+      </section>)}
+      {page === 'home' && error && <p className="error">{error}</p>}
+      {page === 'home' && (loading ? <p className="center">Peeking at prices…</p> : (
+        <section className="grid">
+          {products.map(p => (
+            <article className="card" key={p.id}>
+              <img className="product-image" src={p.image} alt={p.name} /><div className="card-top"><span className="emoji">{p.imageEmoji}</span><button className="heart" onClick={() => toggleWish(p.id)} aria-label="Toggle wishlist">{wishlist.includes(p.id) ? '❤️' : '🤍'}</button></div>
+              <p className="brand">{p.brand} · {p.category}</p>
+              <h2>{p.name}</h2>
+              <p className="attrs">{Object.entries(p.attributes).map(([k, v]) => `${k}: ${v}`).join(' · ')}</p>
+              <p className="best">Best: <strong>{inr(p.lowestTotalPrice)}</strong> on {p.bestOffer.platform}</p>
+              <p className="hint">{p.buyHint}</p>
+              <div className="score"><span style={{ width: `${p.dealScore}%` }} /></div>
+              <p className="score-text">Deal score {p.dealScore}/100</p>
+              <button className="primary" onClick={() => setSelected(p)}>Compare {p.offers.length} prices</button>
+            </article>
+          ))}
+          {products.length === 0 && <p className="center">No products found. Try “Nike”, “phone”, or clear the category.</p>}
+        </section>
+      ))}
+
+      {page === 'wishlist' && (
+        <section className="wishlist" id="wishlist-section">
+          <div className="wishlist-head"><h2>❤️ Your wishlist</h2><button className="nav-btn" onClick={() => setPage('home')}>← Back to shopping</button></div>{wishlistProducts.length === 0 && <p>Your wishlist is empty. Tap the heart on any product to save it here.</p>}
+          {wishlistProducts.map(p => (<div className="wishlist-item" key={p.id}><img src={p.image} alt={p.name} /><div><strong>{p.name}</strong><br />Best {inr(p.lowestTotalPrice)} on {p.bestOffer.platform}{alerts[p.id] ? ` · alert below ${inr(alerts[p.id])}` : ''}</div><button className="nav-btn" onClick={() => setSelected(p)}>Compare</button><button className="nav-btn" onClick={() => toggleWish(p.id)}>Remove</button></div>))}
+        </section>
+      )}
+
+      {selected && (
+        <div className="overlay" onClick={() => setSelected(null)}>
+          <section className="modal" onClick={e => e.stopPropagation()}>
+            <button className="close" onClick={() => setSelected(null)}>×</button>
+            <p className="brand">{selected.brand} · {selected.category}</p>
+            <h2>{selected.imageEmoji} {selected.name}</h2>
+            <p className="hint">{selected.buyHint} · Deal score {selected.dealScore}/100</p>
+            <h3>Price comparison</h3>
+            <div className="offers">
+              {selected.offers.map((o, i) => (
+                <div className={`offer ${i === 0 && o.inStock ? 'winner' : ''}`} key={o.platform + i}>
+                  <div><strong>{o.platform}</strong>{i === 0 && o.inStock && <span className="badge">Lowest total</span>}<br />
+                    <small>{o.inStock ? `In stock · delivery in ${o.deliveryDays} days · ★ ${o.rating}` : 'Out of stock'} · checked {new Date(o.lastChecked).toLocaleString('en-IN')}</small></div>
+                  <div className="offer-price">{inr(o.price)}<br /><small>+ {o.delivery ? inr(o.delivery) + ' delivery' : 'Free delivery'} = <strong>{inr(o.totalPrice)}</strong></small></div>
+                </div>
+              ))}
+            </div>
+            <h3>Price history</h3>
+            <PriceChart history={selected.priceHistory} />
+            <div className="alert-row">
+              <label>Alert me below ₹
+                <input type="number" min="1" placeholder={selected.lowestTotalPrice} id="alert-price" />
+              </label>
+              <button className="primary" onClick={() => {
+                const v = Number(document.getElementById('alert-price').value);
+                if (v > 0) { setAlerts(a => ({ ...a, [selected.id]: v })); if (!wishlist.includes(selected.id)) toggleWish(selected.id); alert(`Price alert set below ${inr(v)} for ${selected.name}`); }
+              }}>Set alert</button>
+            </div>
+          </section>
+        </div>
+      )}
+      {authOpen && (
+        <div className="overlay" onClick={() => setAuthOpen(false)}>
+          <section className="modal auth-modal" onClick={e => e.stopPropagation()}>
+            <button className="close" onClick={() => setAuthOpen(false)}>×</button>
+            <h2>{authMode === 'login' ? 'Welcome back' : 'Create your PricePeek account'}</h2>
+            <p className="hint">Save your wishlist and price alerts to your account.</p>
+            <form className="auth-form" onSubmit={handleAuth}>
+              {authMode === 'register' && <label>Name<input value={authForm.name} onChange={e => setAuthForm({ ...authForm, name: e.target.value })} required placeholder="Meenu" /></label>}
+              <label>Email<input type="email" value={authForm.email} onChange={e => setAuthForm({ ...authForm, email: e.target.value })} required placeholder="you@example.com" /></label>
+              <label>Password<input type="password" value={authForm.password} onChange={e => setAuthForm({ ...authForm, password: e.target.value })} required minLength="6" placeholder="At least 6 characters" /></label>
+              <button className="primary" type="submit">{authMode === 'login' ? 'Login' : 'Sign up'}</button>
+            </form>
+            <p className="auth-switch">{authMode === 'login' ? 'New to PricePeek?' : 'Already have an account?'} <button onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>{authMode === 'login' ? 'Create account' : 'Login'}</button></p>
+          </section>
+        </div>
+      )}
+      <footer>Built by Meenu · PricePeek compares total price including delivery · Prices shown are demo data during development</footer>
+    </main>
+  );
+}
