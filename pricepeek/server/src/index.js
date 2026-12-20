@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { connectDB } from './config/db.js';
 import healthRouter from './routes/health.js';
 import productsRouter from './routes/products.js';
@@ -11,5 +13,12 @@ app.use(express.json());
 app.use('/api/health', healthRouter);
 app.use('/api/products', productsRouter);
 app.use('/api/auth', authRouter);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const clientDist = path.join(__dirname, '../../client/dist');
+app.use(express.static(clientDist));
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/')) return next();
+  res.sendFile(path.join(clientDist, 'index.html'), (err) => { if (err) next(); });
+});
 const port = process.env.PORT || 5000;
 connectDB().then(() => app.listen(port, () => console.log(`PricePeek API running on http://localhost:${port}`)));
