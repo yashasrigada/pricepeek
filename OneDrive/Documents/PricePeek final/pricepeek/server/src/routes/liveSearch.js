@@ -36,8 +36,21 @@ router.get('/', async (req, res) => {
       const products = data?.data?.products || data?.products || data?.data || [];
       return (Array.isArray(products) ? products : []).map((p, i) => mapProduct(p, platform, i)).filter(Boolean);
     }));
-    const listings = results.flatMap(r => r.status === 'fulfilled' ? r.value : [])
-      .sort((a, b) => a.price - b.price).slice(0, 30);
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const accessoryWords = ['case','cover','charger','cable','protector','glass','strap','stand','holder','skin','pouch'];
+    const wantsAccessory = words.some(w => accessoryWords.includes(w));
+    const score = l => {
+      const t = l.title.toLowerCase();
+      let s = words.filter(w => t.includes(w)).length * 10;
+      if (!wantsAccessory && accessoryWords.some(w => t.includes(w))) s -= 25;
+      return s;
+    };
+    const all = results.flatMap(r => r.status === 'fulfilled' ? r.value : [])
+      .sort((a, b) => score(b) - score(a) || a.price - b.price);
+    // Best relevant result from each platform first, then the rest by relevance + price.
+    const seen = new Set(); const firsts = []; const rest = [];
+    for (const l of all) { if (!seen.has(l.retailer)) { seen.add(l.retailer); firsts.push(l); } else rest.push(l); }
+    const listings = [...firsts.sort((a, b) => a.price - b.price), ...rest].slice(0, 30);
     const platformsChecked = PLATFORMS.filter((_, i) => results[i].status === 'fulfilled');
     if (!listings.length) return res.status(502).json({ error: 'No live listings found right now. Try a clearer product name.' });
     const out = { query: q, listings, platformsChecked, checkedAt: new Date().toISOString(), cached: false };
