@@ -69,7 +69,7 @@ export default function App() {
   }, [wishlist, alerts, token]);
 
   async function searchLive(term) {
-    const q = (term || query).trim();
+    const q = (typeof term === 'string' ? term : query).trim();
     if (!q) { alert('Type a product name first.'); return; }
     setQuery(q);
     setLiveLoading(true); setLive(null);
@@ -116,7 +116,7 @@ export default function App() {
         <div className="search">
           <input value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') searchLive(); }} placeholder="Search any product: lipstick, shoes, phone…" aria-label="Search products" />
         </div>
-        <button className="live-btn" onClick={searchLive} disabled={liveLoading}>{liveLoading ? "Searching Amazon, Flipkart, Myntra, Nykaa, Meesho…" : "🔴 Search live prices on all 5 platforms"}</button>
+        <button className="live-btn" onClick={() => searchLive()} disabled={liveLoading}>{liveLoading ? "Searching Amazon, Flipkart, Myntra, Nykaa, Meesho…" : "🔴 Search live prices on all 5 platforms"}</button>
         <div className="categories">
           {popular.map(c => <button key={c} onClick={() => searchLive(c)}>{c}</button>)}
         </div>
