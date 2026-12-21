@@ -1,26 +1,46 @@
 import { Router } from 'express';
 const router = Router();
 const cache = new Map(); // query -> {at, data}; saves API credits
+const PLATFORMS = ['Amazon', 'Flipkart', 'Myntra', 'Nykaa', 'Meesho'];
+// Default location: Amaravati, Andhra Pradesh (near VIT-AP). Prices can vary by location.
+const LAT = process.env.DEFAULT_LAT || '16.5131';
+const LON = process.env.DEFAULT_LON || '80.5165';
+
+function mapProduct(p, platform, i) {
+  const price = p.offer_price ?? p.price ?? p.selling_price ?? p.discounted_price;
+  const title = p.name ?? p.title ?? p.product_name;
+  const url = p.deeplink ?? p.url ?? p.link ?? p.product_url;
+  const image = p.image ?? p.image_url ?? (Array.isArray(p.images) ? p.images[0] : null);
+  if (!title || !price) return null;
+  return {
+    id: `${platform}-${p.id ?? p.product_id ?? i}`,
+    title, price: Number(price), mrp: p.mrp ? Number(p.mrp) : null,
+    currency: 'INR', retailer: platform, url: url || null, image: image || null,
+    rating: p.rating ?? null, inStock: p.in_stock ?? p.available ?? null,
+  };
+}
+
 router.get('/', async (req, res) => {
   const q = String(req.query.q || '').trim();
   if (!q) return res.status(400).json({ error: 'Type a product name first.' });
-  const key = process.env.FINDCHEAP_API_KEY;
-  if (!key) return res.status(503).json({ error: 'Live search is not connected yet. Add FINDCHEAP_API_KEY to enable it.' });
+  const key = process.env.QUICKCOMMERCE_API_KEY;
+  if (!key) return res.status(503).json({ error: 'Live search is not connected yet. Add QUICKCOMMERCE_API_KEY to enable it.' });
   const hit = cache.get(q.toLowerCase());
   if (hit && Date.now() - hit.at < 6 * 60 * 60 * 1000) return res.json({ ...hit.data, cached: true });
   try {
-    const r = await fetch('https://api.findcheap.ai/v1/products/search', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: q, market: 'IN', objective: `${q}, new, at the lowest price from any store that sells in India.` }),
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) return res.status(502).json({ error: 'Live price service could not answer right now. Try again in a minute.' });
-    const listings = (data.listings || []).map((l, i) => ({
-      id: `live-${i}`, title: l.title, price: l.price, currency: l.currency || 'INR',
-      retailer: l.retailer, url: l.url, image: l.image || l.image_url || null,
-    })).filter(l => l.title && l.price && l.url);
-    const out = { query: q, listings, checkedAt: new Date().toISOString(), cached: false };
+    const results = await Promise.allSettled(PLATFORMS.map(async platform => {
+      const url = `https://api.quickcommerceapi.com/v1/search?q=${encodeURIComponent(q)}&platform=${platform}&lat=${LAT}&lon=${LON}`;
+      const r = await fetch(url, { headers: { 'X-API-Key': key } });
+      if (!r.ok) throw new Error(platform);
+      const data = await r.json();
+      const products = data?.data?.products || data?.products || data?.data || [];
+      return (Array.isArray(products) ? products : []).map((p, i) => mapProduct(p, platform, i)).filter(Boolean);
+    }));
+    const listings = results.flatMap(r => r.status === 'fulfilled' ? r.value : [])
+      .sort((a, b) => a.price - b.price).slice(0, 30);
+    const platformsChecked = PLATFORMS.filter((_, i) => results[i].status === 'fulfilled');
+    if (!listings.length) return res.status(502).json({ error: 'No live listings found right now. Try a clearer product name.' });
+    const out = { query: q, listings, platformsChecked, checkedAt: new Date().toISOString(), cached: false };
     cache.set(q.toLowerCase(), { at: Date.now(), data: out });
     res.json(out);
   } catch { res.status(502).json({ error: 'Live price service could not answer right now. Try again in a minute.' }); }
