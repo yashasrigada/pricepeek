@@ -71,3 +71,26 @@ h1 { font-size: clamp(2.4rem, 7vw, 4.5rem); line-height: 1.05; margin: 16px 0; }
 .live-controls button{border:1px solid #fed7aa;background:white;border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600}
 .live-controls button.active{background:#ea580c;color:white;border-color:#ea580c}
 .live-controls select{margin-left:auto;border:1px solid #fed7aa;background:white;border-radius:999px;padding:8px 12px;font-weight:600}
+
+/* Mobile polish */
+@media (max-width: 640px) {
+  .page { padding: 14px; }
+  .nav { flex-wrap: wrap; gap: 10px; align-items: center; }
+  .logo-btn { font-size: 1.1rem; }
+  .nav-actions { flex-wrap: wrap; gap: 6px; margin-left: auto; }
+  .nav-btn { padding: 7px 11px; font-size: .85rem; white-space: nowrap; }
+  .hero { margin-top: 5vh; }
+  h1 { font-size: 2.1rem; }
+  .subtitle { font-size: 1rem; }
+  .search { margin-top: 20px; }
+  .search input { padding: 12px 14px; font-size: .95rem; width: 100%; }
+  .live-btn { width: 100%; padding: 14px; font-size: 1rem; }
+  .categories button { padding: 8px 12px; font-size: .9rem; }
+  .live-results { padding: 0; }
+  .live-card { align-items: flex-start; padding: 12px; }
+  .live-card img { width: 52px; height: 52px; }
+  .live-card strong { font-size: .95rem; }
+  .live-controls select { margin-left: 0; width: 100%; }
+  .modal { padding: 20px 16px; border-radius: 20px; }
+  footer { padding: 20px 6px; font-size: .9rem; }
+}
