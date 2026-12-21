@@ -97,18 +97,18 @@ export default function App() {
         <h1>Find the lowest price, without opening 10 apps.</h1>
         <p className="subtitle">Search any product and compare availability and total price, including delivery, across online shopping platforms.</p>
         <div className="search">
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search shoes, phones, headphones…" aria-label="Search products" />
+          <input value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') searchLive(); }} placeholder="Search any product: lipstick, shoes, phone…" aria-label="Search products" />
           <select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort products">
             <option value="deal">Best deal</option>
             <option value="lowest">Lowest price</option>
             <option value="name">Name A–Z</option>
           </select>
         </div>
-        <button className="live-btn" onClick={searchLive} disabled={liveLoading}>{liveLoading ? "Searching live prices… (takes ~15 sec)" : "🔴 Search live prices across India"}</button>
+        <button className="live-btn" onClick={searchLive} disabled={liveLoading}>{liveLoading ? "Searching Amazon, Flipkart, Myntra, Nykaa, Meesho…" : "🔴 Search live prices on all 5 platforms"}</button>
         <div className="categories">
           {categories.map(c => <button key={c} className={category === c ? 'active' : ''} onClick={() => setCategory(c)}>{c}</button>)}
         </div>
-        <p className="note">Demo prices while building. Live platform APIs will replace this data before launch.</p>
+        <p className="note">Type any product and press Enter, or tap the red button, for live prices. Products below are examples.</p>
 
       </section>)}
       {page === 'home' && error && <p className="error">{error}</p>}
@@ -142,7 +142,7 @@ export default function App() {
               <button className="primary" onClick={() => setSelected(p)}>Compare {p.offers.length} prices</button>
             </article>
           ))}
-          {products.length === 0 && <p className="center">No products found. Try “Nike”, “phone”, or clear the category.</p>}
+          {products.length === 0 && <p className="center">No example products match. Tap the red live-search button above to search all 5 platforms for this product.</p>}
         </section>
       ))}
 
@@ -200,7 +200,7 @@ export default function App() {
           </section>
         </div>
       )}
-      <footer>Built by Meenu · PricePeek compares total price including delivery · Prices shown are demo data during development</footer>
+      <footer>Built by Meenu · Live prices from Amazon, Flipkart, Myntra, Nykaa and Meesho · Prices can change, confirm before buying</footer>
     </main>
   );
 }
