@@ -24,7 +24,7 @@ const LAT = process.env.DEFAULT_LAT || '16.5131';
 const LON = process.env.DEFAULT_LON || '80.5165';
 
 function mapProduct(p, platform, i) {
-  const price = p.offer_price ?? p.price_value ?? p.price ?? p.selling_price ?? p.discounted_price;
+  const rawPrice = p.offer_price ?? p.price_value ?? p.min_offer_price ?? p.price ?? p.selling_price ?? p.discounted_price; const price = typeof rawPrice==='string' ? Number(rawPrice.replace(/[^0-9.]/g,'')) : rawPrice;
   const title = p.name ?? p.title ?? p.product_name;
   const url = p.deeplink ?? p.url ?? p.link ?? p.product_url;
   const image = p.image ?? p.image_url ?? (Array.isArray(p.images) ? p.images[0] : null);
@@ -51,7 +51,7 @@ router.get('/', async (req, res) => {
       if (key) {
         const extra = platform === 'Amazon' ? '&domain=amazon.in' : '';
         const r = await fetch(`https://api.api.sh/${APISH[platform]}/v1/search?q=${encodeURIComponent(q)}${extra}`, { headers: { 'x-api-key': key } });
-        if (r.ok) { const data = await r.json(); const products = data?.products || data?.data?.products || data?.results || data?.data || []; const mapped = (Array.isArray(products) ? products : []).map((p, i) => mapProduct(p, platform, i)).filter(Boolean); if (mapped.length) return mapped; }
+        if (r.ok) { const data = await r.json(); const products = data?.products || data?.data?.products || data?.results || data?.data || []; const mapped = (Array.isArray(products) ? products : []).map((p, i) => mapProduct(p, platform, i)).filter(Boolean); if (mapped.length) return mapped.slice(0,8); }
       }
       if (!qcKey) throw new Error(platform);
       const url = `https://api.quickcommerceapi.com/v1/search?q=${encodeURIComponent(q)}&platform=${platform}&lat=${LAT}&lon=${LON}`;
@@ -59,7 +59,7 @@ router.get('/', async (req, res) => {
       if (!r.ok) throw new Error(platform);
       const data = await r.json();
       const products = data?.data?.products || data?.products || data?.data || [];
-      return (Array.isArray(products) ? products : []).map((p, i) => mapProduct(p, platform, i)).filter(Boolean);
+      return (Array.isArray(products) ? products : []).map((p, i) => mapProduct(p, platform, i)).filter(Boolean).slice(0,8);
     }));
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const accessoryWords = ['case','cover','charger','cable','protector','glass','strap','stand','holder','skin','pouch','adapter','bag','sleeve','mouse','keyboard'];
