@@ -28,6 +28,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [page, setPage] = useState('home');
+  const [live, setLive] = useState(null);
+  const [liveLoading, setLiveLoading] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login');
   const [authForm, setAuthForm] = useState({ name: '', email: '', password: '' });
@@ -51,6 +53,18 @@ export default function App() {
     if (!token) return;
     fetch('/api/auth/me/wishlist', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wishlist, alerts }) }).catch(() => {});
   }, [wishlist, alerts, token]);
+
+  async function searchLive() {
+    if (!query.trim()) { alert('Type a product name first, then tap Live prices.'); return; }
+    setLiveLoading(true); setLive(null);
+    try {
+      const res = await fetch(`/api/live-search?q=${encodeURIComponent(query.trim())}`);
+      const data = await res.json();
+      if (!res.ok) { setLive({ error: data.error || 'Live search failed.' }); return; }
+      setLive(data);
+    } catch { setLive({ error: 'Live search failed. Is the server running?' }); }
+    finally { setLiveLoading(false); }
+  }
 
   async function handleAuth(event) {
     event.preventDefault();
@@ -90,6 +104,7 @@ export default function App() {
             <option value="name">Name A–Z</option>
           </select>
         </div>
+        <button className="live-btn" onClick={searchLive} disabled={liveLoading}>{liveLoading ? "Searching live prices… (takes ~15 sec)" : "🔴 Search live prices across India"}</button>
         <div className="categories">
           {categories.map(c => <button key={c} className={category === c ? 'active' : ''} onClick={() => setCategory(c)}>{c}</button>)}
         </div>
@@ -97,6 +112,21 @@ export default function App() {
 
       </section>)}
       {page === 'home' && error && <p className="error">{error}</p>}
+      {page === 'home' && live && (
+        <section className="live-results">
+          <h2>Live prices{live.query ? ` for “${live.query}”` : ''}</h2>
+          {live.error && <p className="error">{live.error}</p>}
+          {live.listings && live.listings.length === 0 && <p>No live listings found. Try a clearer product name.</p>}
+          {live.listings && live.listings.map(l => (
+            <div className="live-card" key={l.id}>
+              {l.image && <img src={l.image} alt="" />}
+              <div><strong>{l.title}</strong><p>{l.retailer} · {inr(l.price)}</p></div>
+              <a href={l.url} target="_blank" rel="noreferrer">View deal →</a>
+            </div>
+          ))}
+          {live.checkedAt && <p className="note">Checked {new Date(live.checkedAt).toLocaleString('en-IN')}{live.cached ? ' · cached result' : ''}. Prices can change; confirm on the store page before buying.</p>}
+        </section>
+      )}
       {page === 'home' && (loading ? <p className="center">Peeking at prices…</p> : (
         <section className="grid">
           {products.map(p => (
@@ -161,7 +191,7 @@ export default function App() {
             <h2>{authMode === 'login' ? 'Welcome back' : 'Create your PricePeek account'}</h2>
             <p className="hint">Save your wishlist and price alerts to your account.</p>
             <form className="auth-form" onSubmit={handleAuth}>
-              {authMode === 'register' && <label>Name<input value={authForm.name} onChange={e => setAuthForm({ ...authForm, name: e.target.value })} required placeholder="Meenu" /></label>}
+              {authMode === 'register' && <label>Name<input value={authForm.name} onChange={e => setAuthForm({ ...authForm, name: e.target.value })} required placeholder="Your full name" /></label>}
               <label>Email<input type="email" value={authForm.email} onChange={e => setAuthForm({ ...authForm, email: e.target.value })} required placeholder="you@example.com" /></label>
               <label>Password<input type="password" value={authForm.password} onChange={e => setAuthForm({ ...authForm, password: e.target.value })} required minLength="6" placeholder="At least 6 characters" /></label>
               <button className="primary" type="submit">{authMode === 'login' ? 'Login' : 'Sign up'}</button>

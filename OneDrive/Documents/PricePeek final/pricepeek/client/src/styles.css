@@ -41,3 +41,10 @@ h1 { font-size: clamp(2.4rem, 7vw, 4.5rem); line-height: 1.05; margin: 16px 0; }
 
 .logo-btn{border:0;background:none;font-size:1.25rem;font-weight:800;cursor:pointer}
 .wishlist{margin-top:36px}
+
+.live-btn{margin:14px auto 4px;display:block;background:#dc2626;color:#fff;border:0;padding:12px 22px;border-radius:999px;font-weight:700;cursor:pointer}
+.live-btn:disabled{opacity:.6}
+.live-results{max-width:900px;margin:24px auto;padding:0 16px}
+.live-card{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid #fed7aa;border-radius:14px;padding:12px 16px;margin:10px 0}
+.live-card img{width:64px;height:64px;object-fit:contain}
+.live-card div{flex:1}.live-card a{font-weight:700;color:#ea580c;white-space:nowrap}
