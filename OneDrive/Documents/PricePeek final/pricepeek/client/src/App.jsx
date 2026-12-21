@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-const categories = ['All', 'Shoes', 'Phones', 'Headphones', 'Books', 'Fashion', 'Electronics'];
+const popular = ['Nike shoes', 'iPhone 15', 'Swiss Beauty lipstick', 'kurti', 'wireless earbuds', 'sunscreen'];
 const inr = (n) => '₹' + n.toLocaleString('en-IN');
 
 function PriceChart({ history }) {
@@ -35,9 +35,11 @@ export default function App() {
   const [authForm, setAuthForm] = useState({ name: '', email: '', password: '' });
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('pricepeek-user') || 'null'));
   const [token, setToken] = useState(() => localStorage.getItem('pricepeek-token') || '');
+  const [savedItems, setSavedItems] = useState(() => JSON.parse(localStorage.getItem('pricepeek-saved-items') || '{}'));
 
   useEffect(() => { localStorage.setItem('pricepeek-wishlist', JSON.stringify(wishlist)); }, [wishlist]);
   useEffect(() => { localStorage.setItem('pricepeek-alerts', JSON.stringify(alerts)); }, [alerts]);
+  useEffect(() => { localStorage.setItem('pricepeek-saved-items', JSON.stringify(savedItems)); }, [savedItems]);
 
   useEffect(() => {
     setLoading(true);
@@ -54,11 +56,13 @@ export default function App() {
     fetch('/api/auth/me/wishlist', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wishlist, alerts }) }).catch(() => {});
   }, [wishlist, alerts, token]);
 
-  async function searchLive() {
-    if (!query.trim()) { alert('Type a product name first, then tap Live prices.'); return; }
+  async function searchLive(term) {
+    const q = (term || query).trim();
+    if (!q) { alert('Type a product name first.'); return; }
+    setQuery(q);
     setLiveLoading(true); setLive(null);
     try {
-      const res = await fetch(`/api/live-search?q=${encodeURIComponent(query.trim())}`);
+      const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}`);
       const data = await res.json();
       if (!res.ok) { setLive({ error: data.error || 'Live search failed.' }); return; }
       setLive(data);
@@ -98,17 +102,12 @@ export default function App() {
         <p className="subtitle">Search any product and compare availability and total price, including delivery, across online shopping platforms.</p>
         <div className="search">
           <input value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') searchLive(); }} placeholder="Search any product: lipstick, shoes, phone…" aria-label="Search products" />
-          <select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort products">
-            <option value="deal">Best deal</option>
-            <option value="lowest">Lowest price</option>
-            <option value="name">Name A–Z</option>
-          </select>
         </div>
         <button className="live-btn" onClick={searchLive} disabled={liveLoading}>{liveLoading ? "Searching Amazon, Flipkart, Myntra, Nykaa, Meesho…" : "🔴 Search live prices on all 5 platforms"}</button>
         <div className="categories">
-          {categories.map(c => <button key={c} className={category === c ? 'active' : ''} onClick={() => setCategory(c)}>{c}</button>)}
+          {popular.map(c => <button key={c} onClick={() => searchLive(c)}>{c}</button>)}
         </div>
-        <p className="note">Type any product and press Enter, or tap the red button, for live prices. Products below are examples.</p>
+        <p className="note">Live prices from Amazon · Flipkart · Myntra · Nykaa · Meesho</p>
 
       </section>)}
       {page === 'home' && error && <p className="error">{error}</p>}
@@ -120,36 +119,18 @@ export default function App() {
           {live.listings && live.listings.map(l => (
             <div className="live-card" key={l.id}>
               {l.image && <img src={l.image} alt="" />}
-              <div><strong>{l.title}</strong><p>{l.retailer} · {inr(l.price)}</p></div>
+              <div><strong>{l.title}</strong><p>{l.retailer} · {inr(l.price)}{l.mrp && l.mrp > l.price ? ` · MRP ${inr(l.mrp)}` : ''}</p></div>
+              <button className="heart" aria-label="Save to wishlist" onClick={() => { toggleWish(l.id); setSavedItems(m => ({ ...m, [l.id]: l })); }}>{wishlist.includes(l.id) ? '❤️' : '🤍'}</button>
               <a href={l.url} target="_blank" rel="noreferrer">View deal →</a>
             </div>
           ))}
           {live.checkedAt && <p className="note">Checked {new Date(live.checkedAt).toLocaleString('en-IN')}{live.cached ? ' · cached result' : ''}. Prices can change; confirm on the store page before buying.</p>}
         </section>
       )}
-      {page === 'home' && (loading ? <p className="center">Peeking at prices…</p> : (
-        <section className="grid">
-          {products.map(p => (
-            <article className="card" key={p.id}>
-              <img className="product-image" src={p.image} alt={p.name} /><div className="card-top"><span className="emoji">{p.imageEmoji}</span><button className="heart" onClick={() => toggleWish(p.id)} aria-label="Toggle wishlist">{wishlist.includes(p.id) ? '❤️' : '🤍'}</button></div>
-              <p className="brand">{p.brand} · {p.category}</p>
-              <h2>{p.name}</h2>
-              <p className="attrs">{Object.entries(p.attributes).map(([k, v]) => `${k}: ${v}`).join(' · ')}</p>
-              <p className="best">Best: <strong>{inr(p.lowestTotalPrice)}</strong> on {p.bestOffer.platform}</p>
-              <p className="hint">{p.buyHint}</p>
-              <div className="score"><span style={{ width: `${p.dealScore}%` }} /></div>
-              <p className="score-text">Deal score {p.dealScore}/100</p>
-              <button className="primary" onClick={() => setSelected(p)}>Compare {p.offers.length} prices</button>
-            </article>
-          ))}
-          {products.length === 0 && <p className="center">No example products match. Tap the red live-search button above to search all 5 platforms for this product.</p>}
-        </section>
-      ))}
-
       {page === 'wishlist' && (
         <section className="wishlist" id="wishlist-section">
-          <div className="wishlist-head"><h2>❤️ Your wishlist</h2><button className="nav-btn" onClick={() => setPage('home')}>← Back to shopping</button></div>{wishlistProducts.length === 0 && <p>Your wishlist is empty. Tap the heart on any product to save it here.</p>}
-          {wishlistProducts.map(p => (<div className="wishlist-item" key={p.id}><img src={p.image} alt={p.name} /><div><strong>{p.name}</strong><br />Best {inr(p.lowestTotalPrice)} on {p.bestOffer.platform}{alerts[p.id] ? ` · alert below ${inr(alerts[p.id])}` : ''}</div><button className="nav-btn" onClick={() => setSelected(p)}>Compare</button><button className="nav-btn" onClick={() => toggleWish(p.id)}>Remove</button></div>))}
+          <div className="wishlist-head"><h2>❤️ Your wishlist</h2><button className="nav-btn" onClick={() => setPage('home')}>← Back to shopping</button></div>{wishlist.length === 0 && <p>Your wishlist is empty. Search a product and tap the heart to save it here.</p>}
+          {wishlist.map(id => savedItems[id]).filter(Boolean).map(l => (<div className="wishlist-item" key={l.id}>{l.image && <img src={l.image} alt="" />}<div><strong>{l.title}</strong><br />{l.retailer} · {inr(l.price)}</div><a href={l.url} target="_blank" rel="noreferrer">View deal →</a><button className="nav-btn" onClick={() => toggleWish(l.id)}>Remove</button></div>))}
         </section>
       )}
 
