@@ -38,7 +38,9 @@ function mapProduct(p, platform, i) {
 }
 
 router.get('/', async (req, res) => {
-  const q = String(req.query.q || '').trim();
+  const rawQ = String(req.query.q || '').trim();
+  const FIX = { samsng:'samsung', samsug:'samsung', mobil:'mobile', moble:'mobile', phne:'phone', shose:'shoes', nikee:'nike', delll:'dell', lipstik:'lipstick', earbud:'earbuds', kurti:'kurti', iphne:'iphone', aple:'apple', flipkrt:'flipkart', amazn:'amazon' };
+  const q = rawQ.toLowerCase().split(/\s+/).map(w=>FIX[w]||w).join(' ');
   if (!q) return res.status(400).json({ error: 'Type a product name first.' });
   const key = process.env.APISH_KEY; const qcKey = process.env.QUICKCOMMERCE_API_KEY;
   if (!key && !qcKey) return res.status(503).json({ error: 'Live search is not connected yet.' });
@@ -69,9 +71,12 @@ router.get('/', async (req, res) => {
       if (!wantsAccessory && accessoryWords.some(w => t.includes(w))) s -= 40;
       return s;
     };
-    // Exact related items only: every search word must appear in title.
+    const SYN = { mobile:['mobile','phone','smartphone','galaxy'], mobiles:['mobile','phone','smartphone','galaxy'], phone:['phone','mobile','smartphone','galaxy'], shoes:['shoe','shoes','sneaker'], shoe:['shoe','shoes','sneaker'], bag:['bag','backpack'], laptop:['laptop','notebook'] };
+    const lev1 = (a,b) => { if (Math.abs(a.length-b.length)>1) return false; let d=0,i=0,j=0; while(i<a.length&&j<b.length){ if(a[i]===b[j]){i++;j++;} else { d++; if(d>1) return false; if(a.length>b.length)i++; else if(b.length>a.length)j++; else {i++;j++;} } } return d+Math.abs(a.length-b.length)<=1; };
+    const matchWord = (title,w) => (SYN[w]||[w]).some(s=>title.includes(s)) || title.split(/[^a-z0-9]+/).some(tw=>tw.startsWith(w)||w.startsWith(tw)&&tw.length>=3||(w.length>=5&&lev1(tw,w)));
+    // Exact related items only: brand + product must match (synonyms ok).
     let all = results.flatMap(r => r.status === 'fulfilled' ? r.value : [])
-      .filter(l => words.every(w => l.title.toLowerCase().includes(w)))
+      .filter(l => words.every(w => matchWord(l.title.toLowerCase(), w)))
       .filter(l => wantsAccessory || !accessoryWords.some(w => l.title.toLowerCase().includes(w)));
     if (!all.length) all = results.flatMap(r => r.status === 'fulfilled' ? r.value : []).filter(l => words.some(w => l.title.toLowerCase().includes(w)));
     all.sort((a, b) => score(b) - score(a) || a.price - b.price);
