@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
+import { SearchLog } from './analytics.js';
 const router = Router();
 const cache = new Map(); // query -> {at, data}; saves API credits
 const PLATFORMS = ['Amazon', 'Flipkart', 'Myntra', 'Nykaa', 'Meesho'];
@@ -54,6 +56,7 @@ router.get('/', async (req, res) => {
     const platformsChecked = PLATFORMS.filter((_, i) => results[i].status === 'fulfilled');
     if (!listings.length) return res.status(502).json({ error: 'No live listings found right now. Try a clearer product name.' });
     const out = { query: q, listings, platformsChecked, checkedAt: new Date().toISOString(), cached: false };
+    if (mongoose.connection.readyState === 1) SearchLog.create({ query: q.toLowerCase() }).catch(() => {});
     cache.set(q.toLowerCase(), { at: Date.now(), data: out });
     res.json(out);
   } catch { res.status(502).json({ error: 'Live price service could not answer right now. Try again in a minute.' }); }

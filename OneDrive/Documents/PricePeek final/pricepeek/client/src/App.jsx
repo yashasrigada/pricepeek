@@ -36,10 +36,20 @@ export default function App() {
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('pricepeek-user') || 'null'));
   const [token, setToken] = useState(() => localStorage.getItem('pricepeek-token') || '');
   const [savedItems, setSavedItems] = useState(() => JSON.parse(localStorage.getItem('pricepeek-saved-items') || '{}'));
+  const [stats, setStats] = useState(null);
 
   useEffect(() => { localStorage.setItem('pricepeek-wishlist', JSON.stringify(wishlist)); }, [wishlist]);
   useEffect(() => { localStorage.setItem('pricepeek-alerts', JSON.stringify(alerts)); }, [alerts]);
   useEffect(() => { localStorage.setItem('pricepeek-saved-items', JSON.stringify(savedItems)); }, [savedItems]);
+  useEffect(() => { fetch('/api/analytics/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, referrer: document.referrer }) }).catch(() => {}); }, []);
+  async function viewStats() {
+    const key = prompt('Enter your analytics key');
+    if (!key) return;
+    const res = await fetch(`/api/analytics/stats?key=${encodeURIComponent(key)}`);
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'Could not load stats'); return; }
+    setStats(data);
+  }
 
   useEffect(() => {
     setLoading(true);
@@ -181,7 +191,23 @@ export default function App() {
           </section>
         </div>
       )}
-      <footer>Built by Meenu · Live prices from Amazon, Flipkart, Myntra, Nykaa and Meesho · Prices can change, confirm before buying</footer>
+      <footer>Built by Meenu · Live prices from Amazon, Flipkart, Myntra, Nykaa and Meesho · Prices can change, confirm before buying · <button className="link-btn" onClick={viewStats}>Stats</button></footer>
+      {stats && (
+        <div className="overlay" onClick={() => setStats(null)}>
+          <section className="modal" onClick={e => e.stopPropagation()}>
+            <button className="close" onClick={() => setStats(null)}>×</button>
+            <h2>📊 PricePeek stats</h2>
+            <p>Total visits: <strong>{stats.totalVisits}</strong> · Today: <strong>{stats.visitsToday}</strong> · Last 7 days: <strong>{stats.visitsWeek}</strong></p>
+            <p>Unique visitors: <strong>{stats.uniqueVisitors}</strong></p>
+            <p>Devices: {stats.devices.map(d => `${d._id} ${d.count}`).join(' · ')}</p>
+            <h3>Top searches</h3>
+            {stats.topSearches.length === 0 && <p>No searches yet.</p>}
+            {stats.topSearches.map(t => <p key={t.query}>{t.query} — {t.count} times</p>)}
+            <h3>Recent searches</h3>
+            {stats.recentSearches.map((r, i) => <p key={i}>{r.query} · {new Date(r.at).toLocaleString('en-IN')}</p>)}
+          </section>
+        </div>
+      )}
     </main>
   );
 }
