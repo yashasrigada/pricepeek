@@ -37,6 +37,8 @@ export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem('pricepeek-token') || '');
   const [savedItems, setSavedItems] = useState(() => JSON.parse(localStorage.getItem('pricepeek-saved-items') || '{}'));
   const [stats, setStats] = useState(null);
+  const [platformFilter, setPlatformFilter] = useState('All');
+  const [liveSort, setLiveSort] = useState('best');
 
   useEffect(() => { localStorage.setItem('pricepeek-wishlist', JSON.stringify(wishlist)); }, [wishlist]);
   useEffect(() => { localStorage.setItem('pricepeek-alerts', JSON.stringify(alerts)); }, [alerts]);
@@ -102,6 +104,7 @@ export default function App() {
         <button className="logo-btn" onClick={() => setPage('home')}>👀 PricePeek</button>
         <div className="nav-actions">
           <button className="nav-btn" onClick={() => { setPage('wishlist'); window.scrollTo({ top: 0 }); }}>❤️ Wishlist ({wishlist.length})</button>
+          <a className="nav-btn share-btn" href={`https://wa.me/?text=${encodeURIComponent('👀 PricePeek — compare live prices on Amazon, Flipkart, Myntra, Nykaa & Meesho in one search: https://pricepeek-t74u.onrender.com')}`} target="_blank" rel="noreferrer">Share</a>
           {user ? <><span>Hi, {user.name}</span><button className="nav-btn" onClick={logout}>Logout</button></> : <button className="nav-btn primary-nav" onClick={() => setAuthOpen(true)}>Login / Sign up</button>}
         </div>
       </nav>
@@ -125,11 +128,26 @@ export default function App() {
         <section className="live-results">
           <h2>Live prices{live.query ? ` for “${live.query}”` : ''}</h2>
           {live.error && <p className="error">{live.error}</p>}
+          {live.listings && live.listings.length > 0 && (
+            <div className="live-controls">
+              {['All', 'Amazon', 'Flipkart', 'Myntra', 'Nykaa', 'Meesho'].map(pl => (
+                <button key={pl} className={platformFilter === pl ? 'active' : ''} onClick={() => setPlatformFilter(pl)}>{pl}</button>
+              ))}
+              <select value={liveSort} onChange={e => setLiveSort(e.target.value)} aria-label="Sort live results">
+                <option value="best">Best match</option>
+                <option value="lowest">Price: low to high</option>
+                <option value="highest">Price: high to low</option>
+              </select>
+            </div>
+          )}
           {live.listings && live.listings.length === 0 && <p>No live listings found. Try a clearer product name.</p>}
-          {live.listings && live.listings.map(l => (
+          {live.listings && [...live.listings]
+            .filter(l => platformFilter === 'All' || l.retailer === platformFilter)
+            .sort((a, b) => liveSort === 'lowest' ? a.price - b.price : liveSort === 'highest' ? b.price - a.price : 0)
+            .map((l, i, arr) => (
             <div className="live-card" key={l.id}>
               {l.image && <img src={l.image} alt="" />}
-              <div><strong>{l.title}</strong><p>{l.retailer} · {inr(l.price)}{l.mrp && l.mrp > l.price ? ` · MRP ${inr(l.mrp)}` : ''}</p></div>
+              <div><strong>{l.title}</strong>{l.price === Math.min(...arr.map(x => x.price)) && <span className="badge">Cheapest</span>}<p>{l.retailer} · {inr(l.price)}{l.mrp && l.mrp > l.price ? ` · MRP ${inr(l.mrp)}` : ''}</p></div>
               <button className="heart" aria-label="Save to wishlist" onClick={() => { toggleWish(l.id); setSavedItems(m => ({ ...m, [l.id]: l })); }}>{wishlist.includes(l.id) ? '❤️' : '🤍'}</button>
               <a href={l.url} target="_blank" rel="noreferrer">View deal →</a>
             </div>

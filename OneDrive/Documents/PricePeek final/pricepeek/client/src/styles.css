@@ -65,3 +65,9 @@ h1 { font-size: clamp(2.4rem, 7vw, 4.5rem); line-height: 1.05; margin: 16px 0; }
 .device-row,.recent-row{display:flex;justify-content:space-between;gap:12px;margin:10px 0}
 .recent-row small{color:#6b7280;white-space:nowrap}
 .muted{color:#6b7280}
+
+.share-btn{text-decoration:none;color:#166534;border-color:#bbf7d0;background:#f0fdf4}
+.live-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.live-controls button{border:1px solid #fed7aa;background:white;border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600}
+.live-controls button.active{background:#ea580c;color:white;border-color:#ea580c}
+.live-controls select{margin-left:auto;border:1px solid #fed7aa;background:white;border-radius:999px;padding:8px 12px;font-weight:600}
