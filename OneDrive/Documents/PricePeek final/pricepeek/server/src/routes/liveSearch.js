@@ -18,19 +18,20 @@ async function setCache(q, data) {
   if (mongoose.connection.readyState === 1) await CacheEntry.updateOne({ q }, { q, data, at: new Date() }, { upsert: true }).catch(() => {});
 }
 const PLATFORMS = ['Amazon', 'Flipkart', 'Myntra', 'Nykaa', 'Meesho'];
+const APISH = { Amazon: 'amazon', Flipkart: 'flipkart', Myntra: 'myntra', Nykaa: 'nykaa', Meesho: 'meesho' };
 // Default location: Amaravati, Andhra Pradesh (near VIT-AP). Prices can vary by location.
 const LAT = process.env.DEFAULT_LAT || '16.5131';
 const LON = process.env.DEFAULT_LON || '80.5165';
 
 function mapProduct(p, platform, i) {
-  const price = p.offer_price ?? p.price ?? p.selling_price ?? p.discounted_price;
+  const price = p.offer_price ?? p.price_value ?? p.price ?? p.selling_price ?? p.discounted_price;
   const title = p.name ?? p.title ?? p.product_name;
   const url = p.deeplink ?? p.url ?? p.link ?? p.product_url;
   const image = p.image ?? p.image_url ?? (Array.isArray(p.images) ? p.images[0] : null);
   if (!title || !price) return null;
   return {
     id: `${platform}-${p.id ?? p.product_id ?? i}`,
-    title, price: Number(price), mrp: p.mrp ? Number(p.mrp) : null,
+    title, price: Number(price), mrp: (p.mrp ?? p.list_price_value ?? p.original_price) ? Number(p.mrp ?? p.list_price_value ?? p.original_price) : null,
     currency: 'INR', retailer: platform, url: url || null, image: image || null,
     rating: p.rating ?? null, inStock: p.in_stock ?? p.available ?? null,
   };
@@ -39,14 +40,20 @@ function mapProduct(p, platform, i) {
 router.get('/', async (req, res) => {
   const q = String(req.query.q || '').trim();
   if (!q) return res.status(400).json({ error: 'Type a product name first.' });
-  const key = process.env.QUICKCOMMERCE_API_KEY;
-  if (!key) return res.status(503).json({ error: 'Live search is not connected yet. Add QUICKCOMMERCE_API_KEY to enable it.' });
+  const key = process.env.APISH_KEY; const qcKey = process.env.QUICKCOMMERCE_API_KEY;
+  if (!key && !qcKey) return res.status(503).json({ error: 'Live search is not connected yet.' });
   const hit = await getCache(q.toLowerCase());
   if (hit && Date.now() - hit.at < 24 * 60 * 60 * 1000) return res.json({ ...hit.data, cached: true });
   try {
     const results = await Promise.allSettled(PLATFORMS.map(async platform => {
+      if (key) {
+        const extra = platform === 'Amazon' ? '&domain=amazon.in' : '';
+        const r = await fetch(`https://api.api.sh/${APISH[platform]}/v1/search?q=${encodeURIComponent(q)}${extra}`, { headers: { 'x-api-key': key } });
+        if (r.ok) { const data = await r.json(); const products = data?.products || data?.data?.products || data?.results || data?.data || []; const mapped = (Array.isArray(products) ? products : []).map((p, i) => mapProduct(p, platform, i)).filter(Boolean); if (mapped.length) return mapped; }
+      }
+      if (!qcKey) throw new Error(platform);
       const url = `https://api.quickcommerceapi.com/v1/search?q=${encodeURIComponent(q)}&platform=${platform}&lat=${LAT}&lon=${LON}`;
-      const r = await fetch(url, { headers: { 'X-API-Key': key } });
+      const r = await fetch(url, { headers: { 'X-API-Key': qcKey } });
       if (!r.ok) throw new Error(platform);
       const data = await r.json();
       const products = data?.data?.products || data?.products || data?.data || [];
