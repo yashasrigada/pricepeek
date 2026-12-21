@@ -39,6 +39,13 @@ function groupListings(listings, query) {
   return [...groups.values()].map(g => ({ ...g, offers: g.offers.sort((a,b)=>a.price-b.price), min: Math.min(...g.offers.map(o=>o.price)) }));
 }
 
+const affiliateUrl = (url, retailer) => {
+  try {
+    const u = new URL(url);
+    if (/amazon\./i.test(u.hostname) || retailer === 'Amazon') u.searchParams.set('tag', 'pricepeekin-21');
+    return u.toString();
+  } catch { return url; }
+};
 export default function App() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -171,7 +178,7 @@ export default function App() {
               {g.image && <img src={g.image} alt="" />}
               <div className="group-main"><strong>{g.title}</strong>
                 {g.offers.filter(o => platformFilter === 'All' || o.retailer === platformFilter).map(o => (
-                  <p key={o.id} className="offer-row"><span>{o.retailer}</span><span>{inr(o.price)}{o.mrp && o.mrp > o.price ? ` · MRP ${inr(o.mrp)}` : ''}{o.price === g.min && <span className="badge">Cheapest</span>}</span><a href={o.url} target="_blank" rel="noreferrer">View deal →</a></p>
+                  <p key={o.id} className="offer-row"><span>{o.retailer}</span><span>{inr(o.price)}{o.mrp && o.mrp > o.price ? ` · MRP ${inr(o.mrp)}` : ''}{o.price === g.min && <span className="badge">Cheapest</span>}</span><a href={affiliateUrl(o.url, o.retailer)} target="_blank" rel="noreferrer">View deal →</a></p>
                 ))}
               </div>
             </div>
@@ -182,7 +189,7 @@ export default function App() {
       {page === 'wishlist' && (
         <section className="wishlist" id="wishlist-section">
           <div className="wishlist-head"><h2>❤️ Your wishlist</h2><button className="nav-btn" onClick={() => setPage('home')}>← Back to shopping</button></div>{wishlist.length === 0 && <p>Your wishlist is empty. Search a product and tap the heart to save it here.</p>}
-          {wishlist.map(id => savedItems[id]).filter(Boolean).map(l => (<div className="wishlist-item" key={l.id}>{l.image && <img src={l.image} alt="" />}<div><strong>{l.title}</strong><br />{l.retailer} · {inr(l.price)}</div><a href={l.url} target="_blank" rel="noreferrer">View deal →</a><button className="nav-btn" onClick={() => toggleWish(l.id)}>Remove</button></div>))}
+          {wishlist.map(id => savedItems[id]).filter(Boolean).map(l => (<div className="wishlist-item" key={l.id}>{l.image && <img src={l.image} alt="" />}<div><strong>{l.title}</strong><br />{l.retailer} · {inr(l.price)}</div><a href={affiliateUrl(l.url, l.retailer)} target="_blank" rel="noreferrer">View deal →</a><button className="nav-btn" onClick={() => toggleWish(l.id)}>Remove</button></div>))}
         </section>
       )}
 
