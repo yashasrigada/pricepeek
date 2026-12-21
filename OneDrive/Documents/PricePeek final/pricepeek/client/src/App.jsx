@@ -233,7 +233,8 @@ export default function App() {
           </section>
         </div>
       )}
-      <footer>Built by Meenu · Live prices from Amazon, Flipkart, Myntra, Nykaa and Meesho · Prices can change, confirm before buying · <button className="link-btn" onClick={viewStats}>Stats</button></footer>
+      <section className="about"><h2>About PricePeek</h2><p>PricePeek helps shoppers in India compare live prices for the same product across Amazon, Flipkart, Myntra, Nykaa and Meesho in one search, so you can find the lowest price without opening ten apps. Search any product, see prices grouped by store, save items to your wishlist, and tap View deal to buy from the store you choose. Prices and availability change often, so always confirm on the store page before buying.</p></section>
+      <footer>Built by Meenu · Live prices from Amazon, Flipkart, Myntra, Nykaa and Meesho · Prices can change, confirm before buying · As an Amazon Associate I earn from qualifying purchases. We may earn a commission when you buy through links on this site, at no extra cost to you. · <button className="link-btn" onClick={viewStats}>Stats</button></footer>
       {stats && (
         <div className="overlay" onClick={() => setStats(null)}>
           <section className="modal stats-modal" onClick={e => e.stopPropagation()}>
