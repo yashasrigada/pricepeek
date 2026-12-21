@@ -194,17 +194,36 @@ export default function App() {
       <footer>Built by Meenu · Live prices from Amazon, Flipkart, Myntra, Nykaa and Meesho · Prices can change, confirm before buying · <button className="link-btn" onClick={viewStats}>Stats</button></footer>
       {stats && (
         <div className="overlay" onClick={() => setStats(null)}>
-          <section className="modal" onClick={e => e.stopPropagation()}>
+          <section className="modal stats-modal" onClick={e => e.stopPropagation()}>
             <button className="close" onClick={() => setStats(null)}>×</button>
-            <h2>📊 PricePeek stats</h2>
-            <p>Total visits: <strong>{stats.totalVisits}</strong> · Today: <strong>{stats.visitsToday}</strong> · Last 7 days: <strong>{stats.visitsWeek}</strong></p>
-            <p>Unique visitors: <strong>{stats.uniqueVisitors}</strong></p>
-            <p>Devices: {stats.devices.map(d => `${d._id} ${d.count}`).join(' · ')}</p>
-            <h3>Top searches</h3>
-            {stats.topSearches.length === 0 && <p>No searches yet.</p>}
-            {stats.topSearches.map(t => <p key={t.query}>{t.query} — {t.count} times</p>)}
-            <h3>Recent searches</h3>
-            {stats.recentSearches.map((r, i) => <p key={i}>{r.query} · {new Date(r.at).toLocaleString('en-IN')}</p>)}
+            <p className="eyebrow">PricePeek analytics</p>
+            <h2 className="stats-title">Visitor dashboard</h2>
+            <div className="stats-grid">
+              <div className="stat-card"><span>Total visits</span><strong>{stats.totalVisits}</strong></div>
+              <div className="stat-card"><span>Today</span><strong>{stats.visitsToday}</strong></div>
+              <div className="stat-card"><span>Last 7 days</span><strong>{stats.visitsWeek}</strong></div>
+              <div className="stat-card"><span>Unique visitors</span><strong>{stats.uniqueVisitors}</strong></div>
+            </div>
+            <div className="stats-cols">
+              <div>
+                <h3>Top searches</h3>
+                {stats.topSearches.length === 0 && <p className="muted">No searches yet.</p>}
+                {stats.topSearches.map(t => (
+                  <div className="bar-row" key={t.query}>
+                    <span>{t.query}</span>
+                    <div className="bar"><i style={{ width: `${Math.max(8, (t.count / stats.topSearches[0].count) * 100)}%` }} /></div>
+                    <b>{t.count}</b>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <h3>Devices</h3>
+                {stats.devices.map(d => <p className="device-row" key={d._id}><span>{d._id === 'mobile' ? '📱 Mobile' : '💻 Desktop'}</span><b>{d.count}</b></p>)}
+                <h3>Recent searches</h3>
+                {stats.recentSearches.length === 0 && <p className="muted">Nothing yet.</p>}
+                {stats.recentSearches.slice(0, 6).map((r, i) => <p className="recent-row" key={i}><span>{r.query}</span><small>{new Date(r.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></p>)}
+              </div>
+            </div>
           </section>
         </div>
       )}
