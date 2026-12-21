@@ -17,6 +17,28 @@ function PriceChart({ history }) {
   );
 }
 
+
+const ACCESSORY = ['case','cover','charger','cable','protector','tempered','glass','strap','stand','holder','skin','pouch','adapter','earbuds case','back cover','screen guard','guard','sleeve','mount','dock','cleaner','wipe'];
+function groupListings(listings, query) {
+  const q = (query || '').toLowerCase();
+  const wantsAccessory = ACCESSORY.some(w => q.includes(w));
+  const clean = listings.filter(l => wantsAccessory || !ACCESSORY.some(w => l.title.toLowerCase().includes(w)));
+  const groups = new Map();
+  for (const l of clean) {
+    const t = l.title.toLowerCase().replace(/[^a-z0-9 ]/g, ' ');
+    const tokens = t.split(/\s+/).filter(w => w.length > 1 && !['with','for','and','the','new','buy','online','india','best','price'].includes(w));
+    const nums = tokens.filter(w => /\d/.test(w));
+    const key = [...tokens.slice(0, 4), ...nums.slice(0, 3)].join(' ');
+    if (!groups.has(key)) groups.set(key, { key, title: l.title, image: l.image, offers: [] });
+    const g = groups.get(key);
+    if (l.title.length < g.title.length) g.title = l.title;
+    if (!g.image && l.image) g.image = l.image;
+    const ex = g.offers.find(o => o.retailer === l.retailer);
+    if (!ex) g.offers.push(l); else if (l.price < ex.price) Object.assign(ex, l);
+  }
+  return [...groups.values()].map(g => ({ ...g, offers: g.offers.sort((a,b)=>a.price-b.price), min: Math.min(...g.offers.map(o=>o.price)) }));
+}
+
 export default function App() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -141,15 +163,17 @@ export default function App() {
             </div>
           )}
           {live.listings && live.listings.length === 0 && <p>No live listings found. Try a clearer product name.</p>}
-          {live.listings && [...live.listings]
-            .filter(l => platformFilter === 'All' || l.retailer === platformFilter)
-            .sort((a, b) => liveSort === 'lowest' ? a.price - b.price : liveSort === 'highest' ? b.price - a.price : 0)
-            .map((l, i, arr) => (
-            <div className="live-card" key={l.id}>
-              {l.image && <img src={l.image} alt="" />}
-              <div><strong>{l.title}</strong>{l.price === Math.min(...arr.map(x => x.price)) && <span className="badge">Cheapest</span>}<p>{l.retailer} · {inr(l.price)}{l.mrp && l.mrp > l.price ? ` · MRP ${inr(l.mrp)}` : ''}</p></div>
-              <button className="heart" aria-label="Save to wishlist" onClick={() => { toggleWish(l.id); setSavedItems(m => ({ ...m, [l.id]: l })); }}>{wishlist.includes(l.id) ? '❤️' : '🤍'}</button>
-              <a href={l.url} target="_blank" rel="noreferrer">View deal →</a>
+          {live.listings && groupListings(live.listings, live.query)
+            .filter(g => platformFilter === 'All' || g.offers.some(o => o.retailer === platformFilter))
+            .sort((a, b) => liveSort === 'lowest' ? a.min - b.min : liveSort === 'highest' ? b.min - a.min : b.offers.length - a.offers.length || a.min - b.min)
+            .map(g => (
+            <div className="live-card group-card" key={g.key}>
+              {g.image && <img src={g.image} alt="" />}
+              <div className="group-main"><strong>{g.title}</strong>
+                {g.offers.filter(o => platformFilter === 'All' || o.retailer === platformFilter).map(o => (
+                  <p key={o.id} className="offer-row"><span>{o.retailer}</span><span>{inr(o.price)}{o.mrp && o.mrp > o.price ? ` · MRP ${inr(o.mrp)}` : ''}{o.price === g.min && <span className="badge">Cheapest</span>}</span><a href={o.url} target="_blank" rel="noreferrer">View deal →</a></p>
+                ))}
+              </div>
             </div>
           ))}
           {live.checkedAt && <p className="note">Checked {new Date(live.checkedAt).toLocaleString('en-IN')}{live.cached ? ' · cached result' : ''}. Prices can change; confirm on the store page before buying.</p>}

@@ -94,3 +94,4 @@ h1 { font-size: clamp(2.4rem, 7vw, 4.5rem); line-height: 1.05; margin: 16px 0; }
   .modal { padding: 20px 16px; border-radius: 20px; }
   footer { padding: 20px 6px; font-size: .9rem; }
 }
+.group-card{align-items:flex-start}.group-main{flex:1}.offer-row{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid #eee;flex-wrap:wrap}.offer-row span:first-child{font-weight:700;min-width:80px}
