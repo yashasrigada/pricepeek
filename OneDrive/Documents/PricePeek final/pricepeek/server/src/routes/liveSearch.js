@@ -28,7 +28,7 @@ router.get('/', async (req, res) => {
   const key = process.env.QUICKCOMMERCE_API_KEY;
   if (!key) return res.status(503).json({ error: 'Live search is not connected yet. Add QUICKCOMMERCE_API_KEY to enable it.' });
   const hit = cache.get(q.toLowerCase());
-  if (hit && Date.now() - hit.at < 6 * 60 * 60 * 1000) return res.json({ ...hit.data, cached: true });
+  if (hit && Date.now() - hit.at < 24 * 60 * 60 * 1000) return res.json({ ...hit.data, cached: true });
   try {
     const results = await Promise.allSettled(PLATFORMS.map(async platform => {
       const url = `https://api.quickcommerceapi.com/v1/search?q=${encodeURIComponent(q)}&platform=${platform}&lat=${LAT}&lon=${LON}`;
