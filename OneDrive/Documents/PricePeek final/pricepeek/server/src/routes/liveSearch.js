@@ -60,17 +60,22 @@ router.get('/', async (req, res) => {
       return (Array.isArray(products) ? products : []).map((p, i) => mapProduct(p, platform, i)).filter(Boolean);
     }));
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const accessoryWords = ['case','cover','charger','cable','protector','glass','strap','stand','holder','skin','pouch'];
+    const accessoryWords = ['case','cover','charger','cable','protector','glass','strap','stand','holder','skin','pouch','adapter','bag','sleeve','mouse','keyboard'];
     const wantsAccessory = words.some(w => accessoryWords.includes(w));
     const score = l => {
       const t = l.title.toLowerCase();
-      let s = words.filter(w => t.includes(w)).length * 10;
-      if (!wantsAccessory && accessoryWords.some(w => t.includes(w))) s -= 25;
+      let s = words.filter(w => t.includes(w)).length * 20;
+      if (words.every(w => t.includes(w))) s += 30;
+      if (!wantsAccessory && accessoryWords.some(w => t.includes(w))) s -= 40;
       return s;
     };
-    const all = results.flatMap(r => r.status === 'fulfilled' ? r.value : [])
-      .sort((a, b) => score(b) - score(a) || a.price - b.price);
-    // Best relevant result from each platform first, then the rest by relevance + price.
+    // Exact related items only: every search word must appear in title.
+    let all = results.flatMap(r => r.status === 'fulfilled' ? r.value : [])
+      .filter(l => words.every(w => l.title.toLowerCase().includes(w)))
+      .filter(l => wantsAccessory || !accessoryWords.some(w => l.title.toLowerCase().includes(w)));
+    if (!all.length) all = results.flatMap(r => r.status === 'fulfilled' ? r.value : []).filter(l => words.some(w => l.title.toLowerCase().includes(w)));
+    all.sort((a, b) => score(b) - score(a) || a.price - b.price);
+    // Best exact result from each platform first, cheapest among those first; then rest by relevance.
     const seen = new Set(); const firsts = []; const rest = [];
     for (const l of all) { if (!seen.has(l.retailer)) { seen.add(l.retailer); firsts.push(l); } else rest.push(l); }
     const listings = [...firsts.sort((a, b) => a.price - b.price), ...rest].slice(0, 30);
