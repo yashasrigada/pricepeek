@@ -3,6 +3,20 @@ import mongoose from 'mongoose';
 import { SearchLog } from './analytics.js';
 const router = Router();
 const cache = new Map(); // query -> {at, data}; saves API credits
+const CacheEntry = mongoose.models.CacheEntry || mongoose.model('CacheEntry', new mongoose.Schema({ q: { type: String, unique: true }, data: Object, at: Date }));
+async function getCache(q) {
+  const hit = cache.get(q);
+  if (hit) return hit;
+  if (mongoose.connection.readyState === 1) {
+    const doc = await CacheEntry.findOne({ q }).lean().catch(() => null);
+    if (doc) { const e = { at: new Date(doc.at).getTime(), data: doc.data }; cache.set(q, e); return e; }
+  }
+  return null;
+}
+async function setCache(q, data) {
+  cache.set(q, { at: Date.now(), data });
+  if (mongoose.connection.readyState === 1) await CacheEntry.updateOne({ q }, { q, data, at: new Date() }, { upsert: true }).catch(() => {});
+}
 const PLATFORMS = ['Amazon', 'Flipkart', 'Myntra', 'Nykaa', 'Meesho'];
 // Default location: Amaravati, Andhra Pradesh (near VIT-AP). Prices can vary by location.
 const LAT = process.env.DEFAULT_LAT || '16.5131';
@@ -27,7 +41,7 @@ router.get('/', async (req, res) => {
   if (!q) return res.status(400).json({ error: 'Type a product name first.' });
   const key = process.env.QUICKCOMMERCE_API_KEY;
   if (!key) return res.status(503).json({ error: 'Live search is not connected yet. Add QUICKCOMMERCE_API_KEY to enable it.' });
-  const hit = cache.get(q.toLowerCase());
+  const hit = await getCache(q.toLowerCase());
   if (hit && Date.now() - hit.at < 24 * 60 * 60 * 1000) return res.json({ ...hit.data, cached: true });
   try {
     const results = await Promise.allSettled(PLATFORMS.map(async platform => {
@@ -54,10 +68,13 @@ router.get('/', async (req, res) => {
     for (const l of all) { if (!seen.has(l.retailer)) { seen.add(l.retailer); firsts.push(l); } else rest.push(l); }
     const listings = [...firsts.sort((a, b) => a.price - b.price), ...rest].slice(0, 30);
     const platformsChecked = PLATFORMS.filter((_, i) => results[i].status === 'fulfilled');
-    if (!listings.length) return res.status(502).json({ error: 'No live listings found right now. Try a clearer product name.' });
+    if (!listings.length) {
+      if (hit) return res.json({ ...hit.data, cached: true, stale: true });
+      return res.status(502).json({ error: 'Live search credits are over for now. Popular searches still work; try again later.' });
+    }
     const out = { query: q, listings, platformsChecked, checkedAt: new Date().toISOString(), cached: false };
     if (mongoose.connection.readyState === 1) SearchLog.create({ query: q.toLowerCase() }).catch(() => {});
-    cache.set(q.toLowerCase(), { at: Date.now(), data: out });
+    await setCache(q.toLowerCase(), out);
     res.json(out);
   } catch { res.status(502).json({ error: 'Live price service could not answer right now. Try again in a minute.' }); }
 });
