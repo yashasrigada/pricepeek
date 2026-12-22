@@ -140,13 +140,13 @@ export default function App() {
     fetch('/api/auth/me/wishlist', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wishlist, alerts }) }).catch(() => {});
   }, [wishlist, alerts, token]);
 
-  async function searchLive(term) {
+  async function searchLive(term, force=false) {
     const q = (typeof term === 'string' ? term : query).trim();
     if (!q) { alert('Type a product name first.'); return; }
     setQuery(q);
     setLiveLoading(true); setLive(null);
     try {
-      const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}`);
+      const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}${force?'&force=1':''}`);
       const data = await res.json();
       if (!res.ok) { setLive({ error: data.error || 'Live search failed.' }); return; }
       setLive(data);
@@ -189,7 +189,7 @@ export default function App() {
         <div className="search">
           <input value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') searchLive(); }} placeholder="Search any product: lipstick, shoes, phone…" aria-label="Search products" />
         </div>
-        <button className="live-btn" onClick={() => searchLive()} disabled={liveLoading}>{liveLoading ? "Searching Amazon, Flipkart, Myntra, Nykaa, Meesho…" : "🔴 Search live prices on all 5 platforms"}</button>
+        <button className="live-btn" onClick={() => searchLive()} disabled={liveLoading}>{liveLoading ? "Searching…" : "🔍 Search prices"}</button>
         <div className="categories">
           {popular.map(c => <button key={c} onClick={() => searchLive(c)}>{c}</button>)}
         </div>
@@ -199,7 +199,7 @@ export default function App() {
       {page === 'home' && error && <p className="error">{error}</p>}
       {page === 'home' && live && (
         <section className="live-results">
-          <h2>Live prices{live.query ? ` for “${live.query}”` : ''}</h2>
+          <h2>Prices{live.query ? ` for “${live.query}”` : ''}</h2>{live.catalogue && <p className="note">From PricePeek catalogue · last checked {live.checkedAt ? new Date(live.checkedAt).toLocaleString('en-IN') : ''} <button className="nav-btn" onClick={() => searchLive(live.query, true)}>Check live price</button></p>}
           {live.error && <p className="error">{live.error}</p>}
           {live.listings && live.listings.length > 0 && (
             <div className="live-controls">

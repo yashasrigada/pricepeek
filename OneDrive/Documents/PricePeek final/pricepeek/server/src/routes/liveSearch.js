@@ -13,6 +13,25 @@ async function getCache(q) {
   }
   return null;
 }
+const Catalogue = mongoose.models.Catalogue || mongoose.model('Catalogue', new mongoose.Schema({ key:{type:String,unique:true}, title:String, image:String, offers:Array, history:Array, updatedAt:Date, views:{type:Number,default:0} }));
+async function saveCatalogue(listings){
+  if (mongoose.connection.readyState!==1 || !listings?.length) return;
+  const now=new Date();
+  for (const l of listings.slice(0,30)){
+    const key=(l.title||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).slice(0,6).join(' ');
+    if(!key) continue;
+    await Catalogue.updateOne({key},{$set:{title:l.title,image:l.image,updatedAt:now},$addToSet:{offers:l},$push:{history:{price:l.price,retailer:l.retailer,at:now}}},{upsert:true}).catch(()=>{});
+  }
+}
+async function searchCatalogue(q){
+  if (mongoose.connection.readyState!==1) return null;
+  const words=q.split(/\s+/).filter(w=>w.length>2);
+  if(!words.length) return null;
+  const docs=await Catalogue.find({title:new RegExp(words[0],'i')}).limit(50).lean().catch(()=>[]);
+  const listings=[];
+  for(const d of docs){ if(words.every(w=>d.title.toLowerCase().includes(w)||w==='mobile'||w==='phone')) listings.push(...(d.offers||[])); }
+  return listings.length?{listings:listings.slice(0,30),updatedAt:docs[0]?.updatedAt}:null;
+}
 async function setCache(q, data) {
   cache.set(q, { at: Date.now(), data });
   if (mongoose.connection.readyState === 1) await CacheEntry.updateOne({ q }, { q, data, at: new Date() }, { upsert: true }).catch(() => {});
@@ -44,8 +63,14 @@ router.get('/', async (req, res) => {
   if (!q) return res.status(400).json({ error: 'Type a product name first.' });
   const key = process.env.APISH_KEY; const qcKey = process.env.QUICKCOMMERCE_API_KEY;
   if (!key && !qcKey) return res.status(503).json({ error: 'Live search is not connected yet.' });
+  const force = req.query.force === '1';
   const hit = await getCache(q.toLowerCase());
   if (hit && Date.now() - hit.at < 24 * 60 * 60 * 1000) return res.json({ ...hit.data, cached: true });
+  if (!force) {
+    const cat = await searchCatalogue(q);
+    if (cat) return res.json({ query:q, listings:cat.listings, platformsChecked:[...new Set(cat.listings.map(l=>l.retailer))], checkedAt:cat.updatedAt||new Date().toISOString(), cached:true, catalogue:true });
+    if (hit) return res.json({ ...hit.data, cached:true, stale:true });
+  }
   try {
     const results = await Promise.allSettled(PLATFORMS.map(async platform => {
       if (key) {
@@ -91,7 +116,7 @@ router.get('/', async (req, res) => {
     }
     const out = { query: q, listings, platformsChecked, checkedAt: new Date().toISOString(), cached: false };
     if (mongoose.connection.readyState === 1) SearchLog.create({ query: q.toLowerCase() }).catch(() => {});
-    await setCache(q.toLowerCase(), out);
+    await setCache(q.toLowerCase(), out); await saveCatalogue(listings);
     res.json(out);
   } catch { res.status(502).json({ error: 'Live price service could not answer right now. Try again in a minute.' }); }
 });
