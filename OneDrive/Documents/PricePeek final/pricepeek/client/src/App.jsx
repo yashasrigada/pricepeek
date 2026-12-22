@@ -238,7 +238,7 @@ export default function App() {
           {[...product.offers].sort((a,b)=>a.price-b.price).map(o=>(
             <p key={o.id} className="offer-row"><span>{o.retailer}</span><span>{inr(o.price)}{o.mrp&&o.mrp>o.price?` · MRP ${inr(o.mrp)}`:''}{o.rating?` · ★ ${Number(o.rating).toFixed(1)}`:''}{o.price===product.min&&<span className="badge">Cheapest</span>}</span><a href={affiliateUrl(o.url,o.retailer)} target="_blank" rel="noreferrer">View deal →</a></p>
           ))}
-          <h3>Price history</h3>
+                    <h3>Price history</h3>
           {history.length>1 ? <PriceChart history={history} /> : <div><PriceChart history={product.offers.map(o=>({price:o.price,date:o.retailer}))} /><p className="note">Today’s store prices. Daily history graph builds as prices are checked again.</p></div>}
           {history.length>0 && <p className="note">Lowest {inr(Math.min(...history.map(h=>h.price)))} · Average {inr(Math.round(history.reduce((s,h)=>s+h.price,0)/history.length))} · Highest {inr(Math.max(...history.map(h=>h.price)))}</p>}
           <div className="alert-row"><label>Alert me below ₹<input type="number" min="1" placeholder={product.min} defaultValue={product.min} id="alert-price" /></label>
@@ -301,7 +301,7 @@ export default function App() {
         </div>
       )}
       <section className="about"><h2>About PricePeek</h2><p>PricePeek helps shoppers in India compare live prices for the same product across Amazon, Flipkart, Myntra, Nykaa and Meesho in one search, so you can find the lowest price without opening ten apps. Search any product, see prices grouped by store, save items to your wishlist, and tap View deal to buy from the store you choose. Prices and availability change often, so always confirm on the store page before buying.</p></section>
-      <footer>Built by Meenu · Live prices from Amazon, Flipkart, Myntra, Nykaa and Meesho · Prices can change, confirm before buying · As an Amazon Associate I earn from qualifying purchases. We may earn a commission when you buy through links on this site, at no extra cost to you. · <button className="link-btn" onClick={viewStats}>Stats</button></footer>
+      <footer>Built by Meenu · Contact: <a href="mailto:pricepeekin@gmail.com">pricepeekin@gmail.com</a> · Prices from Amazon, Flipkart, Myntra, Nykaa and Meesho · Prices can change, confirm before buying · As an Amazon Associate I earn from qualifying purchases. We may earn a commission when you buy through links on this site, at no extra cost to you. · <button className="link-btn" onClick={viewStats}>Stats</button></footer>
       {stats && (
         <div className="overlay" onClick={() => setStats(null)}>
           <section className="modal stats-modal" onClick={e => e.stopPropagation()}>
