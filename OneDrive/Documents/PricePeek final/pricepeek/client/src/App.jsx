@@ -169,6 +169,7 @@ export default function App() {
 
   const wishlistProducts = useMemo(() => products.filter(p => wishlist.includes(p.id)), [products, wishlist]);
   const toggleWish = (id) => setWishlist(w => w.includes(id) ? w.filter(x => x !== id) : [...w, id]);
+  const shareProduct = async (g) => { const best=[...g.offers].sort((x,y)=>x.price-y.price)[0]; const text=`👀 ${g.title}\nCheapest: ${inr(g.min)}${best?` on ${best.retailer}`:''}\nCompare all stores on PricePeek: https://pricepeekin.netlify.app`; if(navigator.share){ try{await navigator.share({title:'PricePeek',text});}catch{} } else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`,'_blank'); };
   const toggleGroupWish = (g) => { const best = [...g.offers].sort((a,b)=>a.price-b.price)[0]; if (!best) return; setSavedItems(s => ({ ...s, [best.id]: best })); toggleWish(best.id); };
 
   return (
@@ -202,7 +203,7 @@ export default function App() {
           {popularProducts.map(p=>(
             <div className="live-card group-card" key={p.title} style={{cursor:'pointer'}} onClick={()=>searchLive(p.title)}>
               {p.image && <img src={p.image} alt="" />}
-              <div className="group-main"><strong>{p.title}</strong>
+              <div className="group-main"><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong>{p.title}</strong><button className="nav-btn" onClick={(e)=>{e.stopPropagation();shareProduct({title:p.title,min:p.min,offers:p.offers});}}>↗ Share</button></div>
               <p className="offer-row"><span>{p.retailer}</span><span>{inr(p.min)}{p.rating?` · ★ ${Number(p.rating).toFixed(1)}`:''}<span className="badge">Cheapest</span></span><span>Compare →</span></p></div>
             </div>
           ))}
@@ -232,7 +233,7 @@ export default function App() {
             .map(g => (
             <div className="live-card group-card" key={g.key}>
               {g.image && <img src={g.image} alt="" />}
-              <div className="group-main"><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong style={{cursor:'pointer'}} onClick={async()=>{setProduct(g);setPage('product');window.scrollTo({top:0});try{const r=await fetch(`/api/live-search/history?q=${encodeURIComponent(g.title)}`);const d=await r.json();setHistory(d.history||[]);}catch{setHistory([]);}}}>{g.title}</strong><button className="nav-btn" aria-label="Add to wishlist" onClick={() => toggleGroupWish(g)}>{g.offers.some(o=>wishlist.includes(o.id)) ? '❤️' : '🤍'}</button></div>
+              <div className="group-main"><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong style={{cursor:'pointer'}} onClick={async()=>{setProduct(g);setPage('product');window.scrollTo({top:0});try{const r=await fetch(`/api/live-search/history?q=${encodeURIComponent(g.title)}`);const d=await r.json();setHistory(d.history||[]);}catch{setHistory([]);}}}>{g.title}</strong><span style={{display:'flex',gap:6}}><button className="nav-btn" aria-label="Share product" onClick={() => shareProduct(g)}>↗ Share</button><button className="nav-btn" aria-label="Add to wishlist" onClick={() => toggleGroupWish(g)}>{g.offers.some(o=>wishlist.includes(o.id)) ? '❤️' : '🤍'}</button></span></div>
                 {g.offers.filter(o => platformFilter === 'All' || o.retailer === platformFilter).map(o => (
                   <p key={o.id} className="offer-row"><span>{o.retailer}</span><span>{inr(o.price)}{o.mrp && o.mrp > o.price ? ` · MRP ${inr(o.mrp)}` : ''}{o.rating ? ` · ★ ${Number(o.rating).toFixed(1)}` : ''}{o.price === g.min && <span className="badge">Cheapest</span>}</span><a href={affiliateUrl(o.url, o.retailer)} target="_blank" rel="noreferrer">View deal →</a></p>
                 ))}
@@ -245,7 +246,7 @@ export default function App() {
       {page === 'product' && product && (
         <section className="wishlist"><button className="nav-btn" onClick={()=>setPage('home')}>← Back to results</button>
           <div className="live-card group-card">{product.image && <img src={product.image} alt="" />}
-          <div className="group-main"><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong>{product.title}</strong><button className="nav-btn" onClick={()=>toggleGroupWish(product)}>{product.offers.some(o=>wishlist.includes(o.id))?'❤️':'🤍'}</button></div>
+          <div className="group-main"><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong>{product.title}</strong><span style={{display:'flex',gap:6}}><button className="nav-btn" onClick={()=>shareProduct(product)}>↗ Share</button><button className="nav-btn" onClick={()=>toggleGroupWish(product)}>{product.offers.some(o=>wishlist.includes(o.id))?'❤️':'🤍'}</button></span></div>
           <p>Lowest {inr(product.min)} · {product.offers.length} stores</p>
           {[...product.offers].sort((a,b)=>a.price-b.price).map(o=>(
             <p key={o.id} className="offer-row"><span>{o.retailer}</span><span>{inr(o.price)}{o.mrp&&o.mrp>o.price?` · MRP ${inr(o.mrp)}`:''}{o.rating?` · ★ ${Number(o.rating).toFixed(1)}`:''}{o.price===product.min&&<span className="badge">Cheapest</span>}</span><a href={affiliateUrl(o.url,o.retailer)} target="_blank" rel="noreferrer">View deal →</a></p>
