@@ -120,4 +120,12 @@ router.get('/', async (req, res) => {
     res.json(out);
   } catch { res.status(502).json({ error: 'Live price service could not answer right now. Try again in a minute.' }); }
 });
+router.get('/history', async (req,res)=>{
+  const q=String(req.query.q||'').toLowerCase();
+  if(mongoose.connection.readyState!==1) return res.json({history:[]});
+  const docs=await Catalogue.find({title:new RegExp(q.split(/\s+/)[0]||'','i')}).limit(20).lean().catch(()=>[]);
+  const history=docs.flatMap(d=>d.history||[]).sort((a,b)=>new Date(a.at)-new Date(b.at)).slice(-30)
+    .map(h=>({price:h.price,retailer:h.retailer,date:new Date(h.at).toLocaleDateString('en-IN')}));
+  res.json({history});
+});
 export default router;

@@ -94,7 +94,7 @@ export default function App() {
   const [category, setCategory] = useState('All');
   const [sort, setSort] = useState('deal');
   const [products, setProducts] = useState([]);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(null); const [product, setProduct] = useState(null); const [history, setHistory] = useState([]);
   const [wishlist, setWishlist] = useState(() => JSON.parse(localStorage.getItem('pricepeek-wishlist') || '[]'));
   const [alerts, setAlerts] = useState(() => JSON.parse(localStorage.getItem('pricepeek-alerts') || '{}'));
   const [loading, setLoading] = useState(true);
@@ -220,7 +220,7 @@ export default function App() {
             .map(g => (
             <div className="live-card group-card" key={g.key}>
               {g.image && <img src={g.image} alt="" />}
-              <div className="group-main"><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong>{g.title}</strong><button className="nav-btn" aria-label="Add to wishlist" onClick={() => toggleGroupWish(g)}>{g.offers.some(o=>wishlist.includes(o.id)) ? '❤️' : '🤍'}</button></div>
+              <div className="group-main"><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong style={{cursor:'pointer'}} onClick={async()=>{setProduct(g);setPage('product');window.scrollTo({top:0});try{const r=await fetch(`/api/live-search/history?q=${encodeURIComponent(g.title)}`);const d=await r.json();setHistory(d.history||[]);}catch{setHistory([]);}}}>{g.title}</strong><button className="nav-btn" aria-label="Add to wishlist" onClick={() => toggleGroupWish(g)}>{g.offers.some(o=>wishlist.includes(o.id)) ? '❤️' : '🤍'}</button></div>
                 {g.offers.filter(o => platformFilter === 'All' || o.retailer === platformFilter).map(o => (
                   <p key={o.id} className="offer-row"><span>{o.retailer}</span><span>{inr(o.price)}{o.mrp && o.mrp > o.price ? ` · MRP ${inr(o.mrp)}` : ''}{o.rating ? ` · ★ ${Number(o.rating).toFixed(1)}` : ''}{o.price === g.min && <span className="badge">Cheapest</span>}</span><a href={affiliateUrl(o.url, o.retailer)} target="_blank" rel="noreferrer">View deal →</a></p>
                 ))}
@@ -228,6 +228,22 @@ export default function App() {
             </div>
           ))}
           {live.checkedAt && <p className="note">Checked {new Date(live.checkedAt).toLocaleString('en-IN')}{live.cached ? ' · cached result' : ''}. Prices can change; confirm on the store page before buying.</p>}
+        </section>
+      )}
+      {page === 'product' && product && (
+        <section className="wishlist"><button className="nav-btn" onClick={()=>setPage('home')}>← Back to results</button>
+          <div className="live-card group-card">{product.image && <img src={product.image} alt="" />}
+          <div className="group-main"><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong>{product.title}</strong><button className="nav-btn" onClick={()=>toggleGroupWish(product)}>{product.offers.some(o=>wishlist.includes(o.id))?'❤️':'🤍'}</button></div>
+          <p>Lowest {inr(product.min)} · {product.offers.length} stores</p>
+          {[...product.offers].sort((a,b)=>a.price-b.price).map(o=>(
+            <p key={o.id} className="offer-row"><span>{o.retailer}</span><span>{inr(o.price)}{o.mrp&&o.mrp>o.price?` · MRP ${inr(o.mrp)}`:''}{o.rating?` · ★ ${Number(o.rating).toFixed(1)}`:''}{o.price===product.min&&<span className="badge">Cheapest</span>}</span><a href={affiliateUrl(o.url,o.retailer)} target="_blank" rel="noreferrer">View deal →</a></p>
+          ))}
+          <h3>Price history</h3>
+          {history.length>1 ? <PriceChart history={history} /> : <p className="note">Price history is building. Current lowest {inr(product.min)}. Check again later for graph.</p>}
+          {history.length>0 && <p className="note">Lowest {inr(Math.min(...history.map(h=>h.price)))} · Average {inr(Math.round(history.reduce((s,h)=>s+h.price,0)/history.length))} · Highest {inr(Math.max(...history.map(h=>h.price)))}</p>}
+          <div className="alert-row"><label>Alert me below ₹<input type="number" min="1" placeholder={product.min} id="alert-price" /></label>
+          <button className="primary" onClick={()=>{const v=Number(document.getElementById('alert-price').value);const best=[...product.offers].sort((a,b)=>a.price-b.price)[0];if(v>0&&best){setAlerts(x=>({...x,[best.id]:v}));setSavedItems(s=>({...s,[best.id]:best}));if(!wishlist.includes(best.id))toggleWish(best.id);alert(`Price alert set below ${inr(v)}`);}}}>Set alert</button></div>
+          </div></div>
         </section>
       )}
       {page === 'wishlist' && (
