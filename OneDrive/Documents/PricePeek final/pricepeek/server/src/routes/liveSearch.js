@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { SearchLog } from './analytics.js';
+import User from '../models/User.js';
 const router = Router();
 const cache = new Map(); // query -> {at, data}; saves API credits
 const CacheEntry = mongoose.models.CacheEntry || mongoose.model('CacheEntry', new mongoose.Schema({ q: { type: String, unique: true }, data: Object, at: Date }));
@@ -14,6 +15,39 @@ async function getCache(q) {
   return null;
 }
 const Catalogue = mongoose.models.Catalogue || mongoose.model('Catalogue', new mongoose.Schema({ key:{type:String,unique:true}, title:String, image:String, offers:Array, history:Array, updatedAt:Date, views:{type:Number,default:0} }));
+const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Email price alerts via Brevo (free tier). Needs BREVO_API_KEY + ALERT_FROM_EMAIL
+// (a sender verified in Brevo) in Render env. Runs only on fresh search results,
+// so cached/catalogue searches never re-send. One email per alert per 24 hours.
+async function checkPriceAlerts(listings) {
+  const apiKey = process.env.BREVO_API_KEY, from = process.env.ALERT_FROM_EMAIL;
+  if (!apiKey || !from || mongoose.connection.readyState !== 1 || !listings?.length) return;
+  const words = t => new Set(String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2));
+  const users = await User.find({}).limit(500).catch(() => []);
+  for (const user of users) {
+    let changed = false;
+    for (const [id, a] of Object.entries(user.alerts || {})) {
+      if (!a || typeof a !== 'object' || !a.target || !a.title) continue;
+      if (a.lastEmailedAt && Date.now() - new Date(a.lastEmailedAt).getTime() < 24 * 60 * 60 * 1000) continue;
+      const want = words(a.title);
+      const hit = listings.filter(l => l.price <= a.target && (!a.retailer || l.retailer === a.retailer))
+        .find(l => l.id === id || [...words(l.title)].filter(w => want.has(w)).length >= 3);
+      if (!hit || hit.price === a.lastEmailedPrice) continue;
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': apiKey, 'Content-Type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          sender: { name: 'PricePeek', email: from },
+          to: [{ email: user.email, name: user.name || '' }],
+          subject: `🔔 Price dropped: ${hit.title.slice(0, 60)} — ₹${hit.price.toLocaleString('en-IN')}`,
+          htmlContent: `<p>Hi ${esc(user.name || 'there')},</p><p><strong>${esc(hit.title)}</strong> is now <strong>₹${hit.price.toLocaleString('en-IN')}</strong> on ${esc(hit.retailer)} — below your alert of ₹${Number(a.target).toLocaleString('en-IN')}.</p>${hit.url ? `<p><a href="${esc(hit.url)}">View deal →</a></p>` : ''}<p>Prices can change, confirm on the store page before buying.</p><p>— PricePeek</p>`,
+        }),
+      }).catch(() => null);
+      if (r && r.ok) { user.alerts[id] = { ...a, lastEmailedPrice: hit.price, lastEmailedAt: new Date().toISOString() }; changed = true; }
+    }
+    if (changed) { user.markModified('alerts'); await user.save().catch(() => {}); }
+  }
+}
 async function saveCatalogue(listings){
   if (mongoose.connection.readyState!==1 || !listings?.length) return;
   const now=new Date();
@@ -117,6 +151,7 @@ router.get('/', async (req, res) => {
     const out = { query: q, listings, platformsChecked, checkedAt: new Date().toISOString(), cached: false };
     if (mongoose.connection.readyState === 1) SearchLog.create({ query: q.toLowerCase() }).catch(() => {});
     await setCache(q.toLowerCase(), out); await saveCatalogue(listings);
+    checkPriceAlerts(listings).catch(() => {}); // email alerts, never blocks the search
     res.json(out);
   } catch { res.status(502).json({ error: 'Live price service could not answer right now. Try again in a minute.' }); }
 });

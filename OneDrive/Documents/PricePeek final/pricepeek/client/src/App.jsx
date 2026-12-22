@@ -242,14 +242,14 @@ export default function App() {
           {history.length>1 ? <PriceChart history={history} /> : <div><PriceChart history={product.offers.map(o=>({price:o.price,date:o.retailer}))} /><p className="note">Today’s store prices. Daily history graph builds as prices are checked again.</p></div>}
           {history.length>0 && <p className="note">Lowest {inr(Math.min(...history.map(h=>h.price)))} · Average {inr(Math.round(history.reduce((s,h)=>s+h.price,0)/history.length))} · Highest {inr(Math.max(...history.map(h=>h.price)))}</p>}
           <div className="alert-row"><label>Alert me below ₹<input type="number" min="1" placeholder={product.min} defaultValue={product.min} id="alert-price" /></label>
-          <button className="primary" onClick={()=>{const v=Number(document.getElementById('alert-price').value);const best=[...product.offers].sort((a,b)=>a.price-b.price)[0];if(v>0&&best){setAlerts(x=>({...x,[best.id]:v}));setSavedItems(s=>({...s,[best.id]:best}));if(!wishlist.includes(best.id))toggleWish(best.id);setAlertMsg(`✅ Alert set below ${inr(v)}. Saved to wishlist.`);}}}>Set alert</button>{alertMsg && <p className="note">{alertMsg}</p>}</div>
+          <button className="primary" onClick={()=>{const v=Number(document.getElementById('alert-price').value);const best=[...product.offers].sort((a,b)=>a.price-b.price)[0];if(v>0&&best){setAlerts(x=>({...x,[best.id]:{target:v,title:best.title,retailer:best.retailer,url:best.url}}));setSavedItems(s=>({...s,[best.id]:best}));if(!wishlist.includes(best.id))toggleWish(best.id);setAlertMsg(user?`✅ Alert set below ${inr(v)}. We will email ${user.email} when the price drops.`:`✅ Alert set below ${inr(v)}. Login so we can email you when the price drops.`);}}}>Set alert</button>{alertMsg && <p className="note">{alertMsg}</p>}</div>
           </div></div>
         </section>
       )}
       {page === 'wishlist' && (
         <section className="wishlist" id="wishlist-section">
           <div className="wishlist-head"><h2>❤️ Your wishlist</h2><button className="nav-btn" onClick={() => setPage('home')}>← Back to shopping</button></div>{wishlist.length === 0 && <p>Your wishlist is empty. Search a product and tap the heart to save it here.</p>}
-          {wishlist.map(id => savedItems[id]).filter(Boolean).map(l => (<div className="wishlist-item" key={l.id}>{l.image && <img src={l.image} alt="" />}<div><strong>{l.title}</strong><br />{l.retailer} · {inr(l.price)}</div><a href={affiliateUrl(l.url, l.retailer)} target="_blank" rel="noreferrer">View deal →</a><button className="nav-btn" onClick={() => toggleWish(l.id)}>Remove</button></div>))}
+          {wishlist.map(id => savedItems[id]).filter(Boolean).map(l => (<div className="wishlist-item" key={l.id}>{l.image && <img src={l.image} alt="" />}<div><strong>{l.title}</strong><br />{l.retailer} · {inr(l.price)}{alerts[l.id] && <><br />🔔 Alert below {inr(typeof alerts[l.id] === 'object' ? alerts[l.id].target : alerts[l.id])}{user ? ` · email to ${user.email}` : ' · login for email alert'}</>}</div><a href={affiliateUrl(l.url, l.retailer)} target="_blank" rel="noreferrer">View deal →</a><button className="nav-btn" onClick={() => toggleWish(l.id)}>Remove</button></div>))}
         </section>
       )}
 
