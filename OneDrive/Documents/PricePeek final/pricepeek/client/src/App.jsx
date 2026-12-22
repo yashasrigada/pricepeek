@@ -94,7 +94,7 @@ export default function App() {
   const [category, setCategory] = useState('All');
   const [sort, setSort] = useState('deal');
   const [products, setProducts] = useState([]);
-  const [selected, setSelected] = useState(null); const [product, setProduct] = useState(null); const [history, setHistory] = useState([]); const [alertMsg, setAlertMsg] = useState('');
+  const [selected, setSelected] = useState(null); const [product, setProduct] = useState(null); const [history, setHistory] = useState([]); const [alertMsg, setAlertMsg] = useState(''); const [popularProducts, setPopularProducts] = useState([]); const [suggestions, setSuggestions] = useState([]);
   const [wishlist, setWishlist] = useState(() => JSON.parse(localStorage.getItem('pricepeek-wishlist') || '[]'));
   const [alerts, setAlerts] = useState(() => JSON.parse(localStorage.getItem('pricepeek-alerts') || '{}'));
   const [loading, setLoading] = useState(true);
@@ -115,7 +115,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem('pricepeek-wishlist', JSON.stringify(wishlist)); }, [wishlist]);
   useEffect(() => { localStorage.setItem('pricepeek-alerts', JSON.stringify(alerts)); }, [alerts]);
   useEffect(() => { localStorage.setItem('pricepeek-saved-items', JSON.stringify(savedItems)); }, [savedItems]);
-  useEffect(() => { fetch('/api/analytics/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, referrer: document.referrer }) }).catch(() => {}); }, []);
+  useEffect(() => { fetch('/api/live-search/popular').then(r=>r.json()).then(d=>setPopularProducts(d.products||[])).catch(()=>{}); fetch('/api/analytics/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname, referrer: document.referrer }) }).catch(() => {}); }, []);
   async function viewStats() {
     const key = prompt('Enter your analytics key');
     if (!key) return;
@@ -187,7 +187,8 @@ export default function App() {
         <h1>Find the lowest price, without opening 10 apps.</h1>
         <p className="subtitle">Search any product and compare availability and total price, including delivery, across online shopping platforms.</p>
         <div className="search">
-          <input value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') searchLive(); }} placeholder="Search any product: lipstick, shoes, phone…" aria-label="Search products" />
+          <input value={query} onChange={e => { const v=e.target.value; setQuery(v); if(v.trim().length>=2){ fetch(`/api/live-search/suggest?q=${encodeURIComponent(v.trim())}`).then(r=>r.json()).then(d=>setSuggestions(d.suggestions||[])).catch(()=>setSuggestions([])); } else setSuggestions([]); }} onKeyDown={e => { if (e.key === 'Enter') searchLive(); }} placeholder="Search any product: lipstick, shoes, phone…" aria-label="Search products" />
+        {suggestions.length>0 && <div style={{display:'flex',flexDirection:'column',gap:4,marginTop:6}}>{suggestions.map(s=><button key={s} className="nav-btn" style={{textAlign:'left'}} onClick={()=>{setSuggestions([]);searchLive(s);}}>🔍 {s}</button>)}</div>}
         </div>
         <button className="live-btn" onClick={() => searchLive()} disabled={liveLoading}>{liveLoading ? "Searching…" : "🔍 Search prices"}</button>
         <div className="categories">
@@ -196,6 +197,17 @@ export default function App() {
         <p className="note">Live prices from Amazon · Flipkart · Myntra · Nykaa · Meesho</p>
 
       </section>)}
+      {page === 'home' && !live && popularProducts.length>0 && (
+        <section className="live-results"><h2>Popular on PricePeek</h2>
+          {popularProducts.map(p=>(
+            <div className="live-card group-card" key={p.title} style={{cursor:'pointer'}} onClick={()=>searchLive(p.title)}>
+              {p.image && <img src={p.image} alt="" />}
+              <div className="group-main"><strong>{p.title}</strong>
+              <p className="offer-row"><span>{p.retailer}</span><span>{inr(p.min)}{p.rating?` · ★ ${Number(p.rating).toFixed(1)}`:''}<span className="badge">Cheapest</span></span><span>Compare →</span></p></div>
+            </div>
+          ))}
+        </section>
+      )}
       {page === 'home' && error && <p className="error">{error}</p>}
       {page === 'home' && live && (
         <section className="live-results">

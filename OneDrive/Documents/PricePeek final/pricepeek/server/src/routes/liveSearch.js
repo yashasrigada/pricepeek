@@ -165,4 +165,32 @@ router.get('/history', async (req,res)=>{
     .map(h=>({price:h.price,retailer:h.retailer,date:new Date(h.at).toLocaleDateString('en-IN')}));
   res.json({history});
 });
+router.get('/popular', async (req,res)=>{
+  if(mongoose.connection.readyState!==1) return res.json({products:[]});
+  const docs=await Catalogue.find({}).sort({updatedAt:-1}).limit(60).lean().catch(()=>[]);
+  const seen=new Set(); const products=[];
+  for(const d of docs){
+    const offers=(d.offers||[]).filter(o=>o.price).sort((a,b)=>a.price-b.price);
+    if(!offers.length) continue;
+    const k=d.title.toLowerCase().slice(0,40); if(seen.has(k)) continue; seen.add(k);
+    products.push({title:d.title,image:d.image||offers[0].image,min:offers[0].price,retailer:offers[0].retailer,rating:offers[0].rating,offers:offers.slice(0,5),updatedAt:d.updatedAt});
+    if(products.length>=12) break;
+  }
+  res.json({products});
+});
+router.get('/suggest', async (req,res)=>{
+  const q=String(req.query.q||'').trim().toLowerCase();
+  if(q.length<2 || mongoose.connection.readyState!==1) return res.json({suggestions:[]});
+  const rx=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
+  const [docs,logs]=await Promise.all([
+    Catalogue.find({title:rx}).limit(20).lean().catch(()=>[]),
+    SearchLog.find({query:rx}).sort({createdAt:-1}).limit(20).lean().catch(()=>[])
+  ]);
+  const out=[]; const seen=new Set();
+  for(const s of [...logs.map(l=>l.query),...docs.map(d=>d.title)]){
+    const k=s.toLowerCase(); if(seen.has(k)) continue; seen.add(k); out.push(s);
+    if(out.length>=8) break;
+  }
+  res.json({suggestions:out});
+});
 export default router;
