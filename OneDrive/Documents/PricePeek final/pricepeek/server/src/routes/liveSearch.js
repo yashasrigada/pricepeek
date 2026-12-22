@@ -158,8 +158,10 @@ router.get('/', async (req, res) => {
 router.get('/history', async (req,res)=>{
   const q=String(req.query.q||'').toLowerCase();
   if(mongoose.connection.readyState!==1) return res.json({history:[]});
-  const docs=await Catalogue.find({title:new RegExp(q.split(/\s+/)[0]||'','i')}).limit(20).lean().catch(()=>[]);
-  const history=docs.flatMap(d=>d.history||[]).sort((a,b)=>new Date(a.at)-new Date(b.at)).slice(-30)
+  const words=q.replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>1 && !['apple','the','with'].includes(w));
+  const docs=await Catalogue.find({title:new RegExp(words[0]||'','i')}).limit(50).lean().catch(()=>[]);
+  const match=docs.filter(d=>words.every(w=>d.title.toLowerCase().includes(w)));
+  const history=match.flatMap(d=>d.history||[]).sort((a,b)=>new Date(a.at)-new Date(b.at)).slice(-30)
     .map(h=>({price:h.price,retailer:h.retailer,date:new Date(h.at).toLocaleDateString('en-IN')}));
   res.json({history});
 });
