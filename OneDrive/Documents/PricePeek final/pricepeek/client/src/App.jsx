@@ -23,20 +23,63 @@ function groupListings(listings, query) {
   const q = (query || '').toLowerCase();
   const wantsAccessory = ACCESSORY.some(w => q.includes(w));
   const clean = listings.filter(l => wantsAccessory || !ACCESSORY.some(w => l.title.toLowerCase().includes(w)));
-  const groups = new Map();
+  // Words that describe a listing, not which product it is. Removing these
+  // lets "Nike Men's Run Defy Running Shoes" and "Nike Run Defy Shoes For
+  // Men (Black, 8)" land in the same group, not only iPhone titles.
+  const ignore = new Set(['with','for','and','the','new','buy','online','india','best','price','apple','display','promotion','chip','camera','system','battery','life','silver','black','orange','cosmic','blue','green','white','grey','gray','gold','pink','purple','red','moonlight','midnight','starlight','men','mens','women','womens','unisex','running','shoes','shoe','sneakers','footwear','headphones','headset','earbuds','wireless','bluetooth','noise','cancelling','canceling','storage','ram','rom','inch','inches','cm','gb','tb','ml','kg','g','pack','combo','set','original','genuine','latest','edition','series','model','smartphone','mobile','phone','laptop','watch','lipstick','shade']);
+  const special = ['pro','max','plus','ultra','lite','mini','air','neo','prime','fe','se','xl','xxl'];
+  const info = (title) => {
+    const raw = title.toLowerCase();
+    // Variant that changes the price: keep these apart (128GB vs 256GB etc).
+    const storage = (raw.match(/(\d+)\s*(gb|tb)\b(?!\s*ram)/) || []).slice(1).join('');
+    const ram = (raw.match(/(\d+)\s*gb\s*ram/) || [])[1] || '';
+    const shade = (raw.match(/shade\s*[-#:]?\s*([a-z0-9]+)/) || [])[1] || '';
+    const volume = (raw.match(/(\d+(?:\.\d+)?)\s*(ml|kg)\b/) || []).slice(1).join('');
+    const variant = [storage, ram && ram + 'ram', shade && 'shade' + shade, volume].filter(Boolean).join('|');
+    let tokens = raw.replace(/(\d)\.(\d)/g, '$1$2').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+      .filter(w => w.length > 1 && !ignore.has(w));
+    // "WH-1000XM5" -> wh + 1000xm5, "WH1000XM5" stays one token: join them.
+    const merged = [];
+    for (let i = 0; i < tokens.length; i++) {
+      if (/^[a-z]{1,3}$/.test(tokens[i]) && /^[0-9]+[a-z]/.test(tokens[i + 1] || '')) merged.push(tokens[i] + tokens[++i]);
+      else merged.push(tokens[i]);
+    }
+    const variantNums = new Set([storage.replace(/\D/g, ''), ram, shade, volume.replace(/\D/g, '')].filter(Boolean));
+    tokens = [...new Set(merged)].filter(w => !(/^\d+$/.test(w) && variantNums.has(w)))
+      .filter(w => !(/shoe|sneaker|footwear/.test(raw) && /^\d+$/.test(w) && +w <= 13)).slice(0, 8);
+    return {
+      tokens: new Set(tokens),
+      models: new Set(tokens.filter(w => /[a-z]/.test(w) && /\d/.test(w))),
+      numbers: new Set(tokens.filter(w => /^\d+$/.test(w))),
+      special: special.filter(w => tokens.includes(w)).join(' '),
+      variant,
+    };
+  };
+  const sameProduct = (a, b) => {
+    if (a.special !== b.special) return false; // Pro vs Pro Max stay apart
+    if (a.variant && b.variant && a.variant !== b.variant) return false;
+    // Different model numbers (M17 vs A17, iPhone 17 vs 16) stay apart.
+    const subset = (x, y) => [...x].every(w => y.has(w));
+    if (a.models.size && b.models.size && !subset(a.models, b.models) && !subset(b.models, a.models)) return false;
+    if (a.numbers.size && b.numbers.size && ![...a.numbers].some(w => b.numbers.has(w))) return false;
+    const shared = [...a.tokens].filter(w => b.tokens.has(w)).length;
+    const smaller = Math.min(a.tokens.size, b.tokens.size);
+    return shared >= 2 && shared / Math.max(1, smaller) >= 0.6;
+  };
+  const groups = [];
   for (const l of clean) {
-    const t = l.title.toLowerCase().replace(/[^a-z0-9 ]/g, ' ');
-    const tokens = t.split(/\s+/).filter(w => w.length > 1 && !['with','for','and','the','new','buy','online','india','best','price'].includes(w));
-    const nums = tokens.filter(w => /\d/.test(w));
-    const key = [...tokens.slice(0, 4), ...nums.slice(0, 3)].join(' ');
-    if (!groups.has(key)) groups.set(key, { key, title: l.title, image: l.image, offers: [] });
-    const g = groups.get(key);
+    const mine = info(l.title);
+    let g = groups.find(x => sameProduct(x.info, mine));
+    if (!g) {
+      g = { key: [...mine.tokens].join(' ') + mine.variant, title: l.title, image: l.image, offers: [], info: mine };
+      groups.push(g);
+    }
     if (l.title.length < g.title.length) g.title = l.title;
     if (!g.image && l.image) g.image = l.image;
     const ex = g.offers.find(o => o.retailer === l.retailer);
     if (!ex) g.offers.push(l); else if (l.price < ex.price) Object.assign(ex, l);
   }
-  return [...groups.values()].map(g => ({ ...g, offers: g.offers.sort((a,b)=>a.price-b.price), min: Math.min(...g.offers.map(o=>o.price)) }));
+  return groups.map(g => ({ key: g.key, title: g.title, image: g.image, offers: g.offers.sort((a, b) => a.price - b.price), min: Math.min(...g.offers.map(o => o.price)) }));
 }
 
 const affiliateUrl = (url, retailer) => {
