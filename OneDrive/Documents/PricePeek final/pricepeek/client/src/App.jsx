@@ -186,10 +186,10 @@ export default function App() {
         <p className="eyebrow">India’s price comparison helper</p>
         <h1>Find the lowest price, without opening 10 apps.</h1>
         <p className="subtitle">Search any product and compare availability and total price, including delivery, across online shopping platforms.</p>
-        <div className="search">
+        <div className="search-wrap"><div className="search">
           <input value={query} onChange={e => { const v=e.target.value; setQuery(v); if(v.trim().length>=2){ fetch(`/api/live-search/suggest?q=${encodeURIComponent(v.trim())}`).then(r=>r.json()).then(d=>setSuggestions(d.suggestions||[])).catch(()=>setSuggestions([])); } else setSuggestions([]); }} onKeyDown={e => { if (e.key === 'Enter') searchLive(); }} placeholder="Search any product: lipstick, shoes, phone…" aria-label="Search products" />
-        {suggestions.length>0 && <div style={{display:'flex',flexDirection:'column',gap:4,marginTop:6}}>{suggestions.map(s=><button key={s} className="nav-btn" style={{textAlign:'left'}} onClick={()=>{setSuggestions([]);searchLive(s);}}>🔍 {s}</button>)}</div>}
-        </div>
+        {suggestions.length>0 && <div className="suggestions">{suggestions.map(s=><button key={s} onClick={()=>{setSuggestions([]);searchLive(s);}}>🔍 {s}</button>)}</div>}
+        </div></div>
         <button className="live-btn" onClick={() => searchLive()} disabled={liveLoading}>{liveLoading ? "Searching…" : "🔍 Search prices"}</button>
         <div className="categories">
           {popular.map(c => <button key={c} onClick={() => searchLive(c)}>{c}</button>)}
