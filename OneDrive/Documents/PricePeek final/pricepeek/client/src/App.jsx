@@ -6,7 +6,7 @@ const inr = (n) => '₹' + n.toLocaleString('en-IN');
 function PriceChart({ history }) {
   const prices = history.map(h => h.price);
   const min = Math.min(...prices), max = Math.max(...prices);
-  const points = history.map((h, i) => `${(i / (history.length - 1)) * 100},${90 - ((h.price - min) / Math.max(1, max - min)) * 70}`).join(' ');
+  const points = history.map((h, i) => `${history.length===1?50:(i / (history.length - 1)) * 100},${90 - ((h.price - min) / Math.max(1, max - min)) * 70}`).join(' ');
   return (
     <div>
       <svg viewBox="0 0 100 100" className="chart" preserveAspectRatio="none" aria-label="Price history chart">
@@ -94,7 +94,7 @@ export default function App() {
   const [category, setCategory] = useState('All');
   const [sort, setSort] = useState('deal');
   const [products, setProducts] = useState([]);
-  const [selected, setSelected] = useState(null); const [product, setProduct] = useState(null); const [history, setHistory] = useState([]);
+  const [selected, setSelected] = useState(null); const [product, setProduct] = useState(null); const [history, setHistory] = useState([]); const [alertMsg, setAlertMsg] = useState('');
   const [wishlist, setWishlist] = useState(() => JSON.parse(localStorage.getItem('pricepeek-wishlist') || '[]'));
   const [alerts, setAlerts] = useState(() => JSON.parse(localStorage.getItem('pricepeek-alerts') || '{}'));
   const [loading, setLoading] = useState(true);
@@ -239,10 +239,10 @@ export default function App() {
             <p key={o.id} className="offer-row"><span>{o.retailer}</span><span>{inr(o.price)}{o.mrp&&o.mrp>o.price?` · MRP ${inr(o.mrp)}`:''}{o.rating?` · ★ ${Number(o.rating).toFixed(1)}`:''}{o.price===product.min&&<span className="badge">Cheapest</span>}</span><a href={affiliateUrl(o.url,o.retailer)} target="_blank" rel="noreferrer">View deal →</a></p>
           ))}
           <h3>Price history</h3>
-          {history.length>1 ? <PriceChart history={history} /> : <p className="note">Price history is building. Current lowest {inr(product.min)}. Check again later for graph.</p>}
+          {history.length>1 ? <PriceChart history={history} /> : <div><PriceChart history={product.offers.map(o=>({price:o.price,date:o.retailer}))} /><p className="note">Today’s store prices. Daily history graph builds as prices are checked again.</p></div>}
           {history.length>0 && <p className="note">Lowest {inr(Math.min(...history.map(h=>h.price)))} · Average {inr(Math.round(history.reduce((s,h)=>s+h.price,0)/history.length))} · Highest {inr(Math.max(...history.map(h=>h.price)))}</p>}
-          <div className="alert-row"><label>Alert me below ₹<input type="number" min="1" placeholder={product.min} id="alert-price" /></label>
-          <button className="primary" onClick={()=>{const v=Number(document.getElementById('alert-price').value);const best=[...product.offers].sort((a,b)=>a.price-b.price)[0];if(v>0&&best){setAlerts(x=>({...x,[best.id]:v}));setSavedItems(s=>({...s,[best.id]:best}));if(!wishlist.includes(best.id))toggleWish(best.id);alert(`Price alert set below ${inr(v)}`);}}}>Set alert</button></div>
+          <div className="alert-row"><label>Alert me below ₹<input type="number" min="1" placeholder={product.min} defaultValue={product.min} id="alert-price" /></label>
+          <button className="primary" onClick={()=>{const v=Number(document.getElementById('alert-price').value);const best=[...product.offers].sort((a,b)=>a.price-b.price)[0];if(v>0&&best){setAlerts(x=>({...x,[best.id]:v}));setSavedItems(s=>({...s,[best.id]:best}));if(!wishlist.includes(best.id))toggleWish(best.id);setAlertMsg(`✅ Alert set below ${inr(v)}. Saved to wishlist.`);}}}>Set alert</button>{alertMsg && <p className="note">{alertMsg}</p>}</div>
           </div></div>
         </section>
       )}
