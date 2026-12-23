@@ -1,6 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 
 const popular = ['Nike shoes', 'iPhone 15', 'Swiss Beauty lipstick', 'kurti', 'wireless earbuds', 'sunscreen'];
+const homeCategories = [
+  { icon: '⌚', label: 'Watches', q: 'watch' },
+  { icon: '📱', label: 'Mobiles', q: 'smartphone' },
+  { icon: '💻', label: 'Laptops', q: 'laptop' },
+  { icon: '🎧', label: 'Audio', q: 'wireless earbuds' },
+  { icon: '📺', label: 'TVs', q: 'smart tv' },
+  { icon: '🧺', label: 'Appliances', q: 'washing machine' },
+  { icon: '🍳', label: 'Kitchen', q: 'air fryer' },
+  { icon: '👕', label: 'Fashion', q: 'kurti' },
+  { icon: '👟', label: 'Footwear', q: 'shoes' },
+  { icon: '💄', label: 'Beauty', q: 'lipstick' },
+  { icon: '🏠', label: 'Home', q: 'home decor' },
+];
 const inr = (n) => '₹' + n.toLocaleString('en-IN');
 
 function PriceChart({ history }) {
@@ -192,6 +205,14 @@ export default function App() {
         {suggestions.length>0 && <div className="suggestions">{suggestions.map(s=><button key={s} onClick={()=>{setSuggestions([]);searchLive(s);}}>🔍 {s}</button>)}</div>}
         </div></div>
         <button className="live-btn" onClick={() => searchLive()} disabled={liveLoading}>{liveLoading ? "Searching…" : "🔍 Search prices"}</button>
+        <div className="home-categories">
+          {homeCategories.map(c => (
+            <button key={c.label} className="home-category" onClick={() => searchLive(c.q)}>
+              <span className="home-category-icon">{c.icon}</span>
+              <span>{c.label}</span>
+            </button>
+          ))}
+        </div>
         <div className="categories">
           {popular.map(c => <button key={c} onClick={() => searchLive(c)}>{c}</button>)}
         </div>
