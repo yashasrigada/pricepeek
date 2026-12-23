@@ -54,7 +54,9 @@ async function saveCatalogue(listings){
   for (const l of listings.slice(0,30)){
     const key=(l.title||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).slice(0,6).join(' ');
     if(!key) continue;
-    await Catalogue.updateOne({key},{$set:{title:l.title,image:l.image,updatedAt:now},$addToSet:{offers:l},$push:{history:{price:l.price,retailer:l.retailer,at:now}}},{upsert:true}).catch(()=>{});
+    const existing=await Catalogue.findOne({key}).lean().catch(()=>null);
+    const offers=[...(existing?.offers||[]).filter(o=>o.retailer!==l.retailer),l];
+    await Catalogue.updateOne({key},{$set:{title:l.title,image:l.image,updatedAt:now,offers},$push:{history:{price:l.price,retailer:l.retailer,at:now}}},{upsert:true}).catch(()=>{});
   }
 }
 async function searchCatalogue(q){
@@ -64,7 +66,7 @@ async function searchCatalogue(q){
   const docs=await Catalogue.find({title:new RegExp(words[0],'i')}).limit(50).lean().catch(()=>[]);
   const listings=[];
   for(const d of docs){ if(words.every(w=>d.title.toLowerCase().includes(w)||w==='mobile'||w==='phone')) listings.push(...(d.offers||[])); }
-  return listings.length?{listings:listings.slice(0,30),updatedAt:docs[0]?.updatedAt}:null;
+  const times=docs.map(d=>new Date(d.updatedAt||0).getTime()).filter(Boolean); return listings.length?{listings:listings.slice(0,30),updatedAt:times.length?new Date(Math.max(...times)):null}:null;
 }
 async function setCache(q, data) {
   cache.set(q, { at: Date.now(), data });
@@ -97,12 +99,14 @@ router.get('/', async (req, res) => {
   if (!q) return res.status(400).json({ error: 'Type a product name first.' });
   const key = process.env.APISH_KEY; const qcKey = process.env.QUICKCOMMERCE_API_KEY;
   if (!key && !qcKey) return res.status(503).json({ error: 'Live search is not connected yet.' });
-  const force = req.query.force === '1';
+  const force = req.query.force === '1'; const category = req.query.category === '1';
   const hit = await getCache(q.toLowerCase());
   if (hit && Date.now() - hit.at < 24 * 60 * 60 * 1000) return res.json({ ...hit.data, cached: true });
   if (!force) {
     const cat = await searchCatalogue(q);
-    if (cat) return res.json({ query:q, listings:cat.listings, platformsChecked:[...new Set(cat.listings.map(l=>l.retailer))], checkedAt:cat.updatedAt||new Date().toISOString(), cached:true, catalogue:true });
+    const catAge = cat?.updatedAt ? Date.now() - new Date(cat.updatedAt).getTime() : Infinity;
+    if (cat && catAge < 3 * 24 * 60 * 60 * 1000) return res.json({ query:q, listings:cat.listings, platformsChecked:[...new Set(cat.listings.map(l=>l.retailer))], checkedAt:cat.updatedAt, cached:true, catalogue:true });
+    if (cat) req._staleCatalogue = cat; // older than 3 days: auto-refresh live below, fall back to catalogue if live fails
     if (hit) return res.json({ ...hit.data, cached:true, stale:true });
   }
   try {
@@ -134,8 +138,22 @@ router.get('/', async (req, res) => {
     const lev1 = (a,b) => { if (Math.abs(a.length-b.length)>1) return false; let d=0,i=0,j=0; while(i<a.length&&j<b.length){ if(a[i]===b[j]){i++;j++;} else { d++; if(d>1) return false; if(a.length>b.length)i++; else if(b.length>a.length)j++; else {i++;j++;} } } return d+Math.abs(a.length-b.length)<=1; };
     const matchWord = (title,w) => (SYN[w]||[w]).some(s=>title.includes(s)) || title.split(/[^a-z0-9]+/).some(tw=>tw.startsWith(w)||w.startsWith(tw)&&tw.length>=3||(w.length>=5&&lev1(tw,w)));
     // Exact related items only: brand + product must match (synonyms ok).
+    const CAT = {
+      'watch': ['watch'],
+      'smartphone': ['smartphone','mobile','phone','galaxy','iphone','redmi','realme','vivo','oppo','oneplus','samsung','pixel','poco','iqoo','motorola','nokia'],
+      'laptop': ['laptop','notebook','macbook'],
+      'wireless earbuds': ['earbuds','headphone','headset','speaker','soundbar','neckband','audio'],
+      'smart tv': ['tv','television'],
+      'home appliances': ['washing machine','refrigerator','fridge','air conditioner','microwave','geyser','water purifier','vacuum','cooler','chimney','dishwasher','oven','heater','ceiling fan','table fan','iron','air purifier'],
+      'kitchen appliances': ['air fryer','mixer','grinder','cookware','frying pan','kadai','pressure cooker','kettle','toaster','chimney','gas stove','induction','oven','juicer','sandwich maker'],
+      'fashion dress': ['kurti','dress','shirt','t-shirt','tshirt','jeans','saree','top','jacket','hoodie','ethnic','gown','lehenga','trouser','shorts'],
+      'shoes': ['shoe','shoes','sneaker','sandal','slipper','heel','loafer'],
+      'beauty makeup': ['lipstick','foundation','mascara','eyeliner','serum','sunscreen','moisturizer','shampoo','makeup','kajal','compact','face wash','hair oil','perfume','nail polish'],
+      'home decor bedsheet': ['bedsheet','curtain','pillow','lamp','decor','sofa cover','towel','blanket','cushion','doormat','wall clock','bed cover'],
+    };
+    const catWords = category ? (CAT[q] || []) : null;
     let all = results.flatMap(r => r.status === 'fulfilled' ? r.value : [])
-      .filter(l => words.every(w => matchWord(l.title.toLowerCase(), w)))
+      .filter(l => category ? (!catWords.length || catWords.some(w => l.title.toLowerCase().includes(w))) : words.every(w => matchWord(l.title.toLowerCase(), w)))
       .filter(l => wantsAccessory || !accessoryWords.some(w => l.title.toLowerCase().includes(w)));
     if (!all.length) all = results.flatMap(r => r.status === 'fulfilled' ? r.value : []).filter(l => words.some(w => l.title.toLowerCase().includes(w)));
     all.sort((a, b) => score(b) - score(a) || a.price - b.price);
@@ -145,6 +163,7 @@ router.get('/', async (req, res) => {
     const listings = [...firsts.sort((a, b) => a.price - b.price), ...rest].slice(0, 30);
     const platformsChecked = PLATFORMS.filter((_, i) => results[i].status === 'fulfilled');
     if (!listings.length) {
+      if (req._staleCatalogue) return res.json({ query:q, listings:req._staleCatalogue.listings, checkedAt:req._staleCatalogue.updatedAt, cached:true, catalogue:true, stale:true });
       if (hit) return res.json({ ...hit.data, cached: true, stale: true });
       return res.status(502).json({ error: 'Live search credits are over for now. Popular searches still work; try again later.' });
     }
@@ -153,7 +172,10 @@ router.get('/', async (req, res) => {
     await setCache(q.toLowerCase(), out); await saveCatalogue(listings);
     checkPriceAlerts(listings).catch(() => {}); // email alerts, never blocks the search
     res.json(out);
-  } catch { res.status(502).json({ error: 'Live price service could not answer right now. Try again in a minute.' }); }
+  } catch {
+    if (req._staleCatalogue) return res.json({ query:q, listings:req._staleCatalogue.listings, checkedAt:req._staleCatalogue.updatedAt, cached:true, catalogue:true, stale:true });
+    res.status(502).json({ error: 'Live price service could not answer right now. Try again in a minute.' });
+  }
 });
 router.get('/history', async (req,res)=>{
   const q=String(req.query.q||'').toLowerCase();

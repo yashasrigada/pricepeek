@@ -7,12 +7,12 @@ const homeCategories = [
   { icon: '💻', label: 'Laptops', q: 'laptop' },
   { icon: '🎧', label: 'Audio', q: 'wireless earbuds' },
   { icon: '📺', label: 'TVs', q: 'smart tv' },
-  { icon: '🧺', label: 'Appliances', q: 'washing machine' },
-  { icon: '🍳', label: 'Kitchen', q: 'air fryer' },
-  { icon: '👕', label: 'Fashion', q: 'kurti' },
+  { icon: '🧺', label: 'Appliances', q: 'home appliances' },
+  { icon: '🍳', label: 'Kitchen', q: 'kitchen appliances' },
+  { icon: '👕', label: 'Fashion', q: 'fashion dress' },
   { icon: '👟', label: 'Footwear', q: 'shoes' },
-  { icon: '💄', label: 'Beauty', q: 'lipstick' },
-  { icon: '🏠', label: 'Home', q: 'home decor' },
+  { icon: '💄', label: 'Beauty', q: 'beauty makeup' },
+  { icon: '🏠', label: 'Home', q: 'home decor bedsheet' },
 ];
 const inr = (n) => '₹' + n.toLocaleString('en-IN');
 
@@ -153,13 +153,13 @@ export default function App() {
     fetch('/api/auth/me/wishlist', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wishlist, alerts }) }).catch(() => {});
   }, [wishlist, alerts, token]);
 
-  async function searchLive(term, force=false) {
+  async function searchLive(term, force=false, category=false) {
     const q = (typeof term === 'string' ? term : query).trim();
     if (!q) { alert('Type a product name first.'); return; }
     setQuery(q);
     setLiveLoading(true); setLive(null);
     try {
-      const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}${force?'&force=1':''}`);
+      const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}${force?'&force=1':''}${category?'&category=1':''}`);
       const data = await res.json();
       if (!res.ok) { setLive({ error: data.error || 'Live search failed.' }); return; }
       setLive(data);
@@ -207,7 +207,7 @@ export default function App() {
         <button className="live-btn" onClick={() => searchLive()} disabled={liveLoading}>{liveLoading ? "Searching…" : "🔍 Search prices"}</button>
         <div className="home-categories">
           {homeCategories.map(c => (
-            <button key={c.label} className="home-category" onClick={() => searchLive(c.q)}>
+            <button key={c.label} className="home-category" onClick={() => searchLive(c.q, false, true)}>
               <span className="home-category-icon">{c.icon}</span>
               <span>{c.label}</span>
             </button>
