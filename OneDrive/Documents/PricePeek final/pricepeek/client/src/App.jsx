@@ -124,6 +124,7 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [platformFilter, setPlatformFilter] = useState('All');
   const [liveSort, setLiveSort] = useState('best');
+  const [budget, setBudget] = useState(0);
 
   useEffect(() => { localStorage.setItem('pricepeek-wishlist', JSON.stringify(wishlist)); }, [wishlist]);
   useEffect(() => { localStorage.setItem('pricepeek-alerts', JSON.stringify(alerts)); }, [alerts]);
@@ -157,7 +158,7 @@ export default function App() {
     const q = (typeof term === 'string' ? term : query).trim();
     if (!q) { alert('Type a product name first.'); return; }
     setQuery(q);
-    setLiveLoading(true); setLive(null);
+    setLiveLoading(true); setLive(null); setBudget(0); setPlatformFilter('All');
     try {
       const res = await fetch(`/api/live-search?q=${encodeURIComponent(q)}${force?'&force=1':''}${category?'&category=1':''}`);
       const data = await res.json();
@@ -247,9 +248,17 @@ export default function App() {
               </select>
             </div>
           )}
+          {live.listings && live.listings.length > 0 && (
+            <div className="live-controls" aria-label="Budget filter">
+              <span style={{fontWeight:700}}>Budget:</span>
+              {[{label:'All prices',value:0},{label:'Under ₹500',value:500},{label:'Under ₹1,000',value:1000},{label:'Under ₹5,000',value:5000},{label:'Under ₹10,000',value:10000},{label:'Under ₹50,000',value:50000}].map(b => (
+                <button key={b.label} className={budget === b.value ? 'active' : ''} onClick={() => setBudget(b.value)}>{b.label}</button>
+              ))}
+            </div>
+          )}
           {live.listings && live.listings.length === 0 && <p>No live listings found. Try a clearer product name.</p>}
           {live.listings && groupListings(live.listings, live.query)
-            .filter(g => platformFilter === 'All' || g.offers.some(o => o.retailer === platformFilter))
+            .filter(g => (platformFilter === 'All' || g.offers.some(o => o.retailer === platformFilter)) && (!budget || g.min <= budget))
             .sort((a, b) => liveSort === 'lowest' ? a.min - b.min : liveSort === 'highest' ? b.min - a.min : b.offers.length - a.offers.length || a.min - b.min)
             .map(g => (
             <div className="live-card group-card" key={g.key}>
