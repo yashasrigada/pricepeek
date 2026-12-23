@@ -183,7 +183,8 @@ export default function App() {
 
   const wishlistProducts = useMemo(() => products.filter(p => wishlist.includes(p.id)), [products, wishlist]);
   const toggleWish = (id) => setWishlist(w => w.includes(id) ? w.filter(x => x !== id) : [...w, id]);
-  const shareProduct = async (g) => { const best=[...g.offers].sort((x,y)=>x.price-y.price)[0]; const text=`👀 ${g.title}\nCheapest: ${inr(g.min)}${best?` on ${best.retailer}`:''}\nCompare all stores on PricePeek: https://pricepeekin.netlify.app`; if(navigator.share){ try{await navigator.share({title:'PricePeek',text});}catch{} } else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`,'_blank'); };
+  useEffect(() => { const q = new URLSearchParams(location.search).get('q'); if (q) searchLive(q); }, []);
+  const shareProduct = async (g) => { const best=[...g.offers].sort((x,y)=>x.price-y.price)[0]; const url=`https://pricepeekin.netlify.app/?q=${encodeURIComponent(g.title)}`; const text=`👀 ${g.title}\nCheapest: ${inr(g.min)}${best?` on ${best.retailer}`:''}\nCompare all stores on PricePeek: ${url}`; if(navigator.share){ try{await navigator.share({title:'PricePeek',text,url});}catch{} } else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`,'_blank'); };
   const toggleGroupWish = (g) => { const best = [...g.offers].sort((a,b)=>a.price-b.price)[0]; if (!best) return; setSavedItems(s => ({ ...s, [best.id]: best })); toggleWish(best.id); };
 
   return (
@@ -257,6 +258,7 @@ export default function App() {
             </div>
           )}
           {live.listings && live.listings.length === 0 && <p>No live listings found. Try a clearer product name.</p>}
+          {live.listings && live.listings.length > 0 && groupListings(live.listings, live.query).filter(g => (platformFilter === 'All' || g.offers.some(o => o.retailer === platformFilter)) && (!budget || g.min <= budget)).length === 0 && <p className="note">No products in this budget / store filter. Try a higher budget or All prices.</p>}
           {live.listings && groupListings(live.listings, live.query)
             .filter(g => (platformFilter === 'All' || g.offers.some(o => o.retailer === platformFilter)) && (!budget || g.min <= budget))
             .sort((a, b) => liveSort === 'lowest' ? a.min - b.min : liveSort === 'highest' ? b.min - a.min : b.offers.length - a.offers.length || a.min - b.min)
