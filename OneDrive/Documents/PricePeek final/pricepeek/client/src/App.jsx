@@ -190,7 +190,7 @@ export default function App() {
   return (
     <main className="page">
       <nav className="nav">
-        <button className="logo-btn" onClick={() => setPage('home')}>👀 PricePeek</button>
+        <button className="logo-btn" onClick={() => setPage('home')}><span className="logo-mark">👀</span><span className="logo-text">Price<em>Peek</em><small>Compare before you buy</small></span></button>
         <div className="nav-actions">
           <button className="nav-btn" onClick={() => { setPage('wishlist'); window.scrollTo({ top: 0 }); }}>❤️ Wishlist ({wishlist.length})</button>
           <a className="nav-btn share-btn" href={`https://wa.me/?text=${encodeURIComponent('👀 PricePeek — compare live prices on Amazon, Flipkart, Myntra, Nykaa & Meesho in one search: https://pricepeekin.netlify.app')}`} target="_blank" rel="noreferrer">Share</a>
@@ -205,12 +205,12 @@ export default function App() {
         <div className="search-wrap"><div className="search">
           <input value={query} onChange={e => { const v=e.target.value; setQuery(v); if(v.trim().length>=2){ fetch(`/api/live-search/suggest?q=${encodeURIComponent(v.trim())}`).then(r=>r.json()).then(d=>setSuggestions(d.suggestions||[])).catch(()=>setSuggestions([])); } else setSuggestions([]); }} onKeyDown={e => { if (e.key === 'Enter') searchLive(); }} placeholder="Search any product: lipstick, shoes, phone…" aria-label="Search products" />
         {suggestions.length>0 && <div className="suggestions">{suggestions.map(s=><button key={s} onClick={()=>{setSuggestions([]);searchLive(s);}}>🔍 {s}</button>)}</div>}
+        <button className="live-btn" onClick={() => searchLive()} disabled={liveLoading}>{liveLoading ? "Searching…" : "Search prices"}</button>
         </div></div>
-        <button className="live-btn" onClick={() => searchLive()} disabled={liveLoading}>{liveLoading ? "Searching…" : "🔍 Search prices"}</button>
         <div className="home-categories">
           {homeCategories.map(c => (
             <button key={c.label} className="home-category" onClick={() => searchLive(c.q, false, true)}>
-              <span className="home-category-icon">{c.icon}</span>
+              <span className="home-category-icon">{c.label.slice(0,1)}</span>
               <span>{c.label}</span>
             </button>
           ))}
@@ -218,7 +218,8 @@ export default function App() {
         <div className="categories">
           {popular.map(c => <button key={c} onClick={() => searchLive(c)}>{c}</button>)}
         </div>
-        <p className="note">Live prices from Amazon · Flipkart · Myntra · Nykaa · Meesho</p>
+        <div className="store-strip"><span>Comparing</span><strong>Amazon</strong><strong>Flipkart</strong><strong>Myntra</strong><strong>Nykaa</strong><strong>Meesho</strong></div>
+        <div className="how-it-works"><div><b>1</b><strong>Search once</strong><p>Type any product name.</p></div><div><b>2</b><strong>Compare stores</strong><p>Same product grouped, cheapest highlighted.</p></div><div><b>3</b><strong>Buy smart</strong><p>Check rating, price history and alerts.</p></div></div>
 
       </section>)}
       {page === 'home' && !live && popularProducts.length>0 && (

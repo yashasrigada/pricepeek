@@ -151,3 +151,30 @@ footer{color:#94a3b8;border-top:1px solid #e5e7eb;max-width:1100px;margin:40px a
 .stat-card span{color:#64748b}.stat-card strong{color:#0f172a}
 .bar{background:#e2e8f0}.bar i{background:#2563eb}
 @media(max-width:640px){.page{padding:0 14px 24px}.hero{margin-top:36px}.search{border-radius:12px}.live-btn{border-radius:8px}}
+
+/* Brand polish */
+.logo-btn{display:flex;align-items:center;gap:10px;text-align:left;padding:0}
+.logo-mark{display:grid;place-items:center;width:38px;height:38px;background:#111827;border-radius:10px;font-size:1.05rem}
+.logo-text{font-size:1.35rem;font-weight:800;letter-spacing:-.03em;line-height:1;color:#111827}
+.logo-text em{font-style:normal;color:#2563eb}
+.logo-text small{display:block;font-size:.68rem;font-weight:600;letter-spacing:.04em;color:#94a3b8;margin-top:3px;text-transform:uppercase}
+.nav{padding:14px 0}
+.hero{text-align:left;max-width:980px;margin-top:44px}
+.hero .eyebrow{margin:0}
+.hero h1{max-width:680px}
+.hero .subtitle{max-width:620px}
+.search-wrap{max-width:none;margin:0}
+.search{align-items:center;background:#fff}
+.search input{font-size:1.02rem}
+.search .live-btn{margin:0;white-space:nowrap;padding:13px 26px}
+.home-category-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#eff6ff;color:#2563eb;font-size:.95rem;font-weight:800}
+.categories{justify-content:flex-start}
+.store-strip{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-top:26px;padding:14px 0;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;color:#64748b;font-size:.92rem}
+.store-strip strong{color:#111827}
+.how-it-works{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px;text-align:left}
+.how-it-works>div{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px}
+.how-it-works b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#111827;color:#fff;font-size:.85rem;margin-bottom:10px}
+.how-it-works strong{display:block;color:#111827}
+.how-it-works p{margin:5px 0 0;color:#64748b;font-size:.92rem;line-height:1.45}
+.live-results h2{letter-spacing:-.02em;color:#0f172a}
+@media(max-width:640px){.hero{margin-top:30px}.search{flex-direction:row}.search .live-btn{width:auto;padding:12px 16px}.how-it-works{grid-template-columns:1fr}.logo-text small{display:none}}
