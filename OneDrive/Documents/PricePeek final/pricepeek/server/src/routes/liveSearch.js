@@ -61,11 +61,11 @@ async function saveCatalogue(listings){
 }
 async function searchCatalogue(q){
   if (mongoose.connection.readyState!==1) return null;
-  const words=q.split(/\s+/).filter(w=>w.length>2);
+  const words=q.toLowerCase().split(/\s+/).filter(w=>w.length>1);
   if(!words.length) return null;
   const docs=await Catalogue.find({title:new RegExp(words[0],'i')}).limit(50).lean().catch(()=>[]);
   const listings=[];
-  for(const d of docs){ if(words.every(w=>d.title.toLowerCase().includes(w)||w==='mobile'||w==='phone')) listings.push(...(d.offers||[])); }
+  for(const d of docs){ const clean=d.title.toLowerCase().replace(/\d+\.\d+/g,' '); const tokens=clean.split(/[^a-z0-9]+/).filter(Boolean); if(words.every(w=>w==='mobile'||w==='phone'||(/^\d+$/.test(w)?tokens.includes(w):clean.includes(w)))) listings.push(...(d.offers||[])); }
   const times=docs.map(d=>new Date(d.updatedAt||0).getTime()).filter(Boolean); return listings.length?{listings:listings.slice(0,30),updatedAt:times.length?new Date(Math.max(...times)):null}:null;
 }
 async function setCache(q, data) {
@@ -136,7 +136,7 @@ router.get('/', async (req, res) => {
     };
     const SYN = { mobile:['mobile','phone','smartphone','galaxy'], mobiles:['mobile','phone','smartphone','galaxy'], phone:['phone','mobile','smartphone','galaxy'], shoes:['shoe','shoes','sneaker'], shoe:['shoe','shoes','sneaker'], bag:['bag','backpack'], laptop:['laptop','notebook'] };
     const lev1 = (a,b) => { if (Math.abs(a.length-b.length)>1) return false; let d=0,i=0,j=0; while(i<a.length&&j<b.length){ if(a[i]===b[j]){i++;j++;} else { d++; if(d>1) return false; if(a.length>b.length)i++; else if(b.length>a.length)j++; else {i++;j++;} } } return d+Math.abs(a.length-b.length)<=1; };
-    const matchWord = (title,w) => (SYN[w]||[w]).some(s=>title.includes(s)) || title.split(/[^a-z0-9]+/).some(tw=>tw.startsWith(w)||w.startsWith(tw)&&tw.length>=3||(w.length>=5&&lev1(tw,w)));
+    const matchWord = (title,w) => { const clean=title.replace(/\d+\.\d+/g,' '); if(/^\d+$/.test(w)) return clean.split(/[^a-z0-9]+/).includes(w); return (SYN[w]||[w]).some(s=>clean.includes(s)) || clean.split(/[^a-z0-9]+/).some(tw=>tw.startsWith(w)||w.startsWith(tw)&&tw.length>=3||(w.length>=5&&lev1(tw,w))); };
     // Exact related items only: brand + product must match (synonyms ok).
     const CAT = {
       'watch': ['watch'],
