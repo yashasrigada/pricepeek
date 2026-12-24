@@ -14,6 +14,7 @@ const homeCategories = [
   { icon: '💄', label: 'Beauty', q: 'beauty makeup' },
   { icon: '🏠', label: 'Home', q: 'home decor bedsheet' },
 ];
+const CategoryIcon = ({label}) => { const paths={Watches:<><path d="M9 3h6M9 21h6"/><circle cx="12" cy="12" r="5"/><path d="M12 9v3l2 1"/></>,Mobiles:<><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></>,Laptops:<><rect x="5" y="5" width="14" height="10" rx="1"/><path d="M3 19h18"/></>,Audio:<><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/></>,TVs:<><rect x="3" y="6" width="18" height="12" rx="1"/><path d="M9 21h6"/></>,Appliances:<><rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M9 6h.01M12 6h.01"/></>,Kitchen:<><circle cx="10" cy="13" r="6"/><path d="M15 10l6-5"/></>,Fashion:<><path d="M8 4L3 8l3 3v9h12v-9l3-3-5-4a4 4 0 0 1-8 0z"/></>,Footwear:<><path d="M3 16c4 0 7-1 9-4l2 2c2 1 4 1 7 1v3H3z"/></>,Beauty:<><path d="M10 3h4v6h-4zM8 9h8v12H8z"/></>,Home:<><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/></>}; return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[label]}</svg>; };
 const inr = (n) => '₹' + n.toLocaleString('en-IN');
 
 function PriceChart({ history }) {
@@ -210,7 +211,7 @@ export default function App() {
         <div className="home-categories">
           {homeCategories.map(c => (
             <button key={c.label} className="home-category" onClick={() => searchLive(c.q, false, true)}>
-              <span className="home-category-icon">{c.label.slice(0,1)}</span>
+              <span className="home-category-icon"><CategoryIcon label={c.label} /></span>
               <span>{c.label}</span>
             </button>
           ))}
@@ -267,13 +268,13 @@ export default function App() {
             <div className="live-card group-card" key={g.key}>
               {g.image && <img src={g.image} alt="" />}
               <div className="group-main"><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong style={{cursor:'pointer'}} onClick={async()=>{setProduct(g);setPage('product');window.scrollTo({top:0});try{const r=await fetch(`/api/live-search/history?q=${encodeURIComponent(g.title)}`);const d=await r.json();setHistory(d.history||[]);}catch{setHistory([]);}}}>{g.title}</strong><span style={{display:'flex',gap:6}}><button className="nav-btn" aria-label="Share product" onClick={() => shareProduct(g)}>↗ Share</button><button className="nav-btn" aria-label="Add to wishlist" onClick={() => toggleGroupWish(g)}>{g.offers.some(o=>wishlist.includes(o.id)) ? '❤️' : '🤍'}</button></span></div>
-                {g.offers.filter(o => platformFilter === 'All' || o.retailer === platformFilter).map(o => (
+                <div className="offer-grid">{g.offers.filter(o => platformFilter === 'All' || o.retailer === platformFilter).map(o => (
                   <p key={o.id} className="offer-row"><span>{o.retailer}</span><span>{inr(o.price)}{o.mrp && o.mrp > o.price ? ` · MRP ${inr(o.mrp)}` : ''}{o.rating ? ` · ★ ${Number(o.rating).toFixed(1)}` : ''}{o.price === g.min && <span className="badge">Cheapest</span>}</span><a href={affiliateUrl(o.url, o.retailer)} target="_blank" rel="noreferrer">View deal →</a></p>
-                ))}
+                ))}</div>
               </div>
             </div>
           ))}
-          {live.checkedAt && <p className="note">Checked {new Date(live.checkedAt).toLocaleString('en-IN')}{live.cached ? ' · cached result' : ''}. Prices can change; confirm on the store page before buying.</p>}
+          {live.checkedAt && <p className="trust-note">Last updated {new Date(live.checkedAt).toLocaleString('en-IN')}{live.cached ? ' · from PricePeek catalogue' : ''} · Delivery charges may apply and are confirmed on the store page · Prices can change before buying.</p>}
         </section>
       )}
       {page === 'product' && product && (
