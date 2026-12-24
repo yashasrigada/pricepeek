@@ -15,6 +15,7 @@ async function getCache(q) {
   return null;
 }
 const Catalogue = mongoose.models.Catalogue || mongoose.model('Catalogue', new mongoose.Schema({ key:{type:String,unique:true}, title:String, image:String, offers:Array, history:Array, updatedAt:Date, views:{type:Number,default:0} }));
+const MissingQuery = mongoose.models.MissingQuery || mongoose.model('MissingQuery', new mongoose.Schema({query:{type:String,index:true},count:{type:Number,default:1}},{timestamps:true}));
 const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Email price alerts via Brevo (free tier). Needs BREVO_API_KEY + ALERT_FROM_EMAIL
 // (a sender verified in Brevo) in Render env. Runs only on fresh search results,
