@@ -105,9 +105,9 @@ router.get('/', async (req, res) => {
   if (!force) {
     const cat = await searchCatalogue(q);
     const catAge = cat?.updatedAt ? Date.now() - new Date(cat.updatedAt).getTime() : Infinity;
-    if (cat && catAge < 3 * 24 * 60 * 60 * 1000) return res.json({ query:q, listings:cat.listings, platformsChecked:[...new Set(cat.listings.map(l=>l.retailer))], checkedAt:cat.updatedAt, cached:true, catalogue:true });
-    if (cat) req._staleCatalogue = cat; // older than 3 days: auto-refresh live below, fall back to catalogue if live fails
-    if (hit) return res.json({ ...hit.data, cached:true, stale:true });
+    if (cat && cat.listings.length >= 8 && catAge < 3 * 24 * 60 * 60 * 1000) return res.json({ query:q, listings:cat.listings, platformsChecked:[...new Set(cat.listings.map(l=>l.retailer))], checkedAt:cat.updatedAt, cached:true, catalogue:true });
+    if (cat) req._staleCatalogue = cat; // sparse/old catalogue: refresh live below, fall back if live fails
+    if (hit && (hit.data.listings||[]).length >= 8 && Date.now() - hit.at < 3 * 24 * 60 * 60 * 1000) return res.json({ ...hit.data, cached:true, stale:true });
   }
   try {
     const results = await Promise.allSettled(PLATFORMS.map(async platform => {
