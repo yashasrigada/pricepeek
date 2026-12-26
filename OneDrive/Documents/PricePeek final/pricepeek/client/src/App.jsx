@@ -276,7 +276,7 @@ export default function App() {
           )}
           {live.listings && live.listings.length === 0 && <p>No live listings found. Try a clearer product name.</p>}
           {live.listings && live.listings.length > 0 && groupListings(live.listings, live.query).filter(g => (platformFilter === 'All' || g.offers.some(o => o.retailer === platformFilter)) && (!budget || g.min <= budget)).length === 0 && <p className="note">No products in this budget / store filter. Try a higher budget or All prices.</p>}
-          {live.listings && groupListings(live.listings, live.query)
+          <div className="results-row">{live.listings && groupListings(live.listings, live.query)
             .filter(g => (platformFilter === 'All' || g.offers.some(o => o.retailer === platformFilter)) && (!budget || g.min <= budget))
             .sort((a, b) => liveSort === 'lowest' ? a.min - b.min : liveSort === 'highest' ? b.min - a.min : b.offers.length - a.offers.length || a.min - b.min)
             .map(g => (
@@ -288,7 +288,7 @@ export default function App() {
                 ))}</div>
               </div>
             </div>
-          ))}
+          ))}</div>
           {live.checkedAt && <p className="trust-note">Last updated {new Date(live.checkedAt).toLocaleString('en-IN')}{live.cached ? ' · from PricePeek catalogue' : ''} · Delivery charges may apply and are confirmed on the store page · Prices can change before buying.</p>}
         </section>
       )}
