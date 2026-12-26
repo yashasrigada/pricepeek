@@ -155,8 +155,23 @@ export default function App() {
     fetch('/api/auth/me/wishlist', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ wishlist, alerts }) }).catch(() => {});
   }, [wishlist, alerts, token]);
 
+  function extractProductFromLink(text) {
+    const t = String(text || '').trim();
+    if (!/^https?:\/\//i.test(t)) return t;
+    try {
+      const u = new URL(t);
+      const parts = u.pathname.split('/').filter(Boolean).map(p => decodeURIComponent(p).replace(/[-_]+/g, ' ').trim());
+      const skip = /^(dp|gp|product|products|p|item|buy|shop|store|en|in|ref|sr|search|category|categories|collections?)$/i;
+      const candidates = parts.filter(p => p.length > 3 && !skip.test(p) && !/^[A-Z0-9]{8,}$/.test(p) && !/^\d+$/.test(p));
+      const best = candidates.sort((a,b) => b.length - a.length)[0] || '';
+      const cleaned = best.replace(/\b(buy online|online|price in india|india|best price|lowest price)\b/gi, '').replace(/\s+/g, ' ').trim();
+      return cleaned || t;
+    } catch { return t; }
+  }
+
   async function searchLive(term, force=false, category=false) {
-    const q = (typeof term === 'string' ? term : query).trim();
+    const raw = (typeof term === 'string' ? term : query).trim();
+    const q = extractProductFromLink(raw);
     if (!q) { alert('Type a product name first.'); return; }
     setQuery(q);
     setLiveLoading(true); setLive(null); setBudget(0); setPlatformFilter('All');
@@ -204,7 +219,7 @@ export default function App() {
         <h1>Find the lowest price, without opening 10 apps.</h1>
         <p className="subtitle">Search any product and compare availability and total price, including delivery, across online shopping platforms.</p>
         <div className="search-wrap"><div className="search">
-          <input value={query} onChange={e => { const v=e.target.value; setQuery(v); if(v.trim().length>=2){ fetch(`/api/live-search/suggest?q=${encodeURIComponent(v.trim())}`).then(r=>r.json()).then(d=>setSuggestions(d.suggestions||[])).catch(()=>setSuggestions([])); } else setSuggestions([]); }} onKeyDown={e => { if (e.key === 'Enter') searchLive(); }} placeholder="Search any product: lipstick, shoes, phone…" aria-label="Search products" />
+          <input value={query} onChange={e => { const v=e.target.value; setQuery(v); if(v.trim().length>=2){ fetch(`/api/live-search/suggest?q=${encodeURIComponent(v.trim())}`).then(r=>r.json()).then(d=>setSuggestions(d.suggestions||[])).catch(()=>setSuggestions([])); } else setSuggestions([]); }} onKeyDown={e => { if (e.key === 'Enter') searchLive(); }} placeholder="Search product or paste Amazon/Flipkart link…" aria-label="Search products" />
         {suggestions.length>0 && <div className="suggestions">{suggestions.map(s=><button key={s} onClick={()=>{setSuggestions([]);searchLive(s);}}>🔍 {s}</button>)}</div>}
         <button className="live-btn" onClick={() => searchLive()} disabled={liveLoading}>{liveLoading ? "Searching…" : "Search prices"}</button>
         </div></div>
