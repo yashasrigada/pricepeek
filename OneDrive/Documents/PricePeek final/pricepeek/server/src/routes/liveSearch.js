@@ -109,7 +109,7 @@ router.get('/', async (req, res) => {
     const cat = await searchCatalogue(q);
     if ((!cat || cat.listings.length < 8) && mongoose.connection.readyState===1) MissingQuery.updateOne({query:q.toLowerCase()},{$inc:{count:1}},{upsert:true}).catch(()=>{});
     const catAge = cat?.updatedAt ? Date.now() - new Date(cat.updatedAt).getTime() : Infinity;
-    if (cat && cat.listings.length >= 8 && catAge < 3 * 24 * 60 * 60 * 1000) return res.json({ query:q, listings:cat.listings, platformsChecked:[...new Set(cat.listings.map(l=>l.retailer))], checkedAt:cat.updatedAt, cached:true, catalogue:true });
+    if (cat && cat.listings.length >= 4 && catAge < 3 * 24 * 60 * 60 * 1000) return res.json({ query:q, listings:cat.listings, platformsChecked:[...new Set(cat.listings.map(l=>l.retailer))], checkedAt:cat.updatedAt, cached:true, catalogue:true });
     if (cat) req._staleCatalogue = cat; // sparse/old catalogue: refresh live below, fall back if live fails
     if (hit && (hit.data.listings||[]).length >= 8 && Date.now() - hit.at < 3 * 24 * 60 * 60 * 1000) return res.json({ ...hit.data, cached:true, stale:true });
   }
@@ -117,12 +117,12 @@ router.get('/', async (req, res) => {
     const results = await Promise.allSettled(PLATFORMS.map(async platform => {
       if (key) {
         const extra = platform === 'Amazon' ? '&domain=amazon.in' : '';
-        const r = await fetch(`https://api.api.sh/${APISH[platform]}/v1/search?q=${encodeURIComponent(q)}${extra}`, { headers: { 'x-api-key': key } });
+        const r = await fetch(`https://api.api.sh/${APISH[platform]}/v1/search?q=${encodeURIComponent(q)}${extra}`, { headers: { 'x-api-key': key }, signal: AbortSignal.timeout(7000) });
         if (r.ok) { const data = await r.json(); const products = data?.products || data?.data?.products || data?.results || data?.data || []; const mapped = (Array.isArray(products) ? products : []).map((p, i) => mapProduct(p, platform, i)).filter(Boolean); if (mapped.length) return mapped.slice(0,8); }
       }
       if (!qcKey) throw new Error(platform);
       const url = `https://api.quickcommerceapi.com/v1/search?q=${encodeURIComponent(q)}&platform=${platform}&lat=${LAT}&lon=${LON}`;
-      const r = await fetch(url, { headers: { 'X-API-Key': qcKey } });
+      const r = await fetch(url, { headers: { 'X-API-Key': qcKey }, signal: AbortSignal.timeout(7000) });
       if (!r.ok) throw new Error(platform);
       const data = await r.json();
       const products = data?.data?.products || data?.products || data?.data || [];
