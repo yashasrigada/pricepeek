@@ -240,13 +240,13 @@ export default function App() {
       </section>)}
       {page === 'home' && !live && popularProducts.length>0 && (
         <section className="live-results"><h2>Popular on PricePeek</h2>
-          {popularProducts.map(p=>(
+          <div className="results-row">{popularProducts.map(p=>(
             <div className="live-card group-card" key={p.title} style={{cursor:'pointer'}} onClick={()=>searchLive(p.title)}>
               {p.image && <img src={p.image} alt="" />}
               <div className="group-main"><div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong>{p.title}</strong><button className="nav-btn" onClick={(e)=>{e.stopPropagation();shareProduct({title:p.title,min:p.min,offers:p.offers});}}>↗ Share</button></div>
               <p className="offer-row"><span>{p.retailer}</span><span>{inr(p.min)}{p.rating?` · ★ ${Number(p.rating).toFixed(1)}`:''}<span className="badge">Cheapest</span></span><span>Compare →</span></p></div>
             </div>
-          ))}
+          ))}</div>
         </section>
       )}
       {page === 'home' && error && <p className="error">{error}</p>}
